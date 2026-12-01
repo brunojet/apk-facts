@@ -130,3 +130,7 @@ específicas de cada APK (chamadas, URLs, pacote, certificado) ficam num arquivo
              "byte_array_urls_prefix": ["https://"], "strings_count": 0}}
 ```
 `APK_FACTS_CONFIG` aponta a configuração de alvos usada nos testes (padrão: a do pacote).
+
+## Licença
+
+MIT. Veja `LICENSE`.
