@@ -1,5 +1,6 @@
 """Fatos `calls`, `classes`, `byte_arrays` e `strings`: uma passada pela dexlib2 (ver apk_facts/dexpass.py),
 num processo Python filho com JPype. Os quatro JSON saem da mesma execucao."""
+import hashlib
 import json
 import os
 import sys
@@ -39,7 +40,12 @@ def extract(ctx):
     rec = tool_record(tool, res)
     rec["jars"] = [os.path.basename(j) for j in jars]
     rec["jvm_xmx"] = toolchain.jvm_xmx()
-    common = {"dex_stats": raw["stats"], "lossy_text_count": raw.get("lossy_text", 0)}
+    with open(ctx.config_path, "rb") as f:
+        cfg_raw = f.read()
+    cfg = json.loads(cfg_raw)
+    observed = {"config_sha256": hashlib.sha256(cfg_raw).hexdigest(), "call_targets": cfg.get("call_targets", {}),
+                "string_targets": cfg.get("string_targets", {})}
+    common = {"dex_stats": raw["stats"], "lossy_text_count": raw.get("lossy_text", 0), "observed_targets": observed}
     return {
         "calls": dict(common, calls=raw["calls"], count=len(raw["calls"])),
         "classes": dict(common, classes=raw["classes"], count=len(raw["classes"])),

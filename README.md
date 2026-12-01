@@ -44,6 +44,9 @@ malware de app legítimo).
 | `ota_update_sdk` | prefixos de pacote de atualização remota de código (CodePush, Expo Updates) |
 | `pos_api`, `payment_sdk`, `other_acquirer_sdk` | **vazios** no projeto: preencha os prefixos numa cópia do arquivo e use `--config` |
 
+Os fatos `calls`, `classes`, `byte_arrays` e `strings` registram em `observed_targets` a configuração
+usada (alvos e sha256 do arquivo), para o consumidor conferir que o que ele exige foi de fato observado.
+
 ### `calls`: como uma chamada casa com um alvo
 - `class`: a classe e o método são iguais ao alvo (ex.: `dalvik.system.DexClassLoader.<init>`).
 - `class_prefix`: a classe chamada começa com um prefixo-alvo (ex.: `com.exemplo.sdk.`).
