@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "apk-facts"
+version = "1.0.0"
+description = "Extrai fatos de APKs em JSON usando ferramentas oficiais do Android SDK (sem decisao)"
+requires-python = ">=3.9"
+dependencies = ["JPype1>=1.5"]
+
+[project.scripts]
+apk-facts = "apk_facts.cli:main"
+apk-facts-files = "apk_facts.cli:files_main"
+apk-facts-signature = "apk_facts.cli:signature_main"
+apk-facts-manifest = "apk_facts.cli:manifest_main"
+apk-facts-native-libs = "apk_facts.cli:native_libs_main"
+apk-facts-calls = "apk_facts.cli:calls_main"
+apk-facts-classes = "apk_facts.cli:classes_main"
+apk-facts-byte-arrays = "apk_facts.cli:byte_arrays_main"
+apk-facts-strings = "apk_facts.cli:strings_main"
+apk-facts-crosscheck = "apk_facts.cli:crosscheck_main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+apk_facts = ["data/*.json"]

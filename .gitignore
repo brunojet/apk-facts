@@ -1,0 +1,11 @@
+__pycache__/
+*.egg-info/
+*.pyc
+build/
+dist/
+.venv/
+# fatos e amostras nunca entram no repositorio
+*.apk
+fatos/
+expectations.json
+targets.*.json

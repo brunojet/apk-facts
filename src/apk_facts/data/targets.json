@@ -1,0 +1,109 @@
+{
+  "_comment": "O que o apk-facts OBSERVA no DEX (nao e politica). Criterio: APIs que permitem carregar/executar codigo remoto e WebView. call_targets: grupo -> methods {classe: [metodos]} e/ou class_prefixes [prefixos de pacote]. string_targets: nomes de classe procurados em strings constantes (comparacao exata). Nomes no formato Java (a.b.C). pos_api, payment_sdk e other_acquirer_sdk ficam VAZIOS aqui: preencha os prefixos numa copia deste arquivo e use --config.",
+  "api_level": 30,
+  "call_targets": {
+    "dynamic_code_loading": {
+      "methods": {
+        "dalvik.system.DexClassLoader": [
+          "<init>"
+        ],
+        "dalvik.system.InMemoryDexClassLoader": [
+          "<init>"
+        ],
+        "dalvik.system.BaseDexClassLoader": [
+          "<init>"
+        ],
+        "dalvik.system.PathClassLoader": [
+          "<init>"
+        ],
+        "dalvik.system.DelegateLastClassLoader": [
+          "<init>"
+        ],
+        "dalvik.system.DexFile": [
+          "<init>",
+          "loadDex",
+          "loadClass"
+        ]
+      }
+    },
+    "native_loading_by_path": {
+      "methods": {
+        "java.lang.System": [
+          "load"
+        ],
+        "java.lang.Runtime": [
+          "load"
+        ]
+      }
+    },
+    "package_install": {
+      "methods": {
+        "android.content.pm.PackageInstaller": [
+          "createSession"
+        ]
+      }
+    },
+    "shell_exec": {
+      "methods": {
+        "java.lang.Runtime": [
+          "exec"
+        ],
+        "java.lang.ProcessBuilder": [
+          "<init>",
+          "start"
+        ]
+      }
+    },
+    "webview": {
+      "methods": {
+        "android.webkit.WebSettings": [
+          "setJavaScriptEnabled",
+          "setAllowFileAccess",
+          "setAllowFileAccessFromFileURLs",
+          "setAllowUniversalAccessFromFileURLs"
+        ],
+        "android.webkit.WebView": [
+          "addJavascriptInterface",
+          "loadUrl",
+          "evaluateJavascript",
+          "setWebContentsDebuggingEnabled"
+        ],
+        "android.webkit.SslErrorHandler": [
+          "proceed"
+        ]
+      }
+    },
+    "ota_update_sdk": {
+      "class_prefixes": [
+        "expo.modules.updates.",
+        "com.microsoft.codepush."
+      ]
+    },
+    "pos_api": {
+      "class_prefixes": []
+    },
+    "payment_sdk": {
+      "class_prefixes": []
+    },
+    "other_acquirer_sdk": {
+      "class_prefixes": []
+    }
+  },
+  "string_targets": {
+    "dynamic_code_loading": [
+      "dalvik.system.BaseDexClassLoader",
+      "dalvik.system.DelegateLastClassLoader",
+      "dalvik.system.DexClassLoader",
+      "dalvik.system.DexFile",
+      "dalvik.system.InMemoryDexClassLoader",
+      "dalvik.system.PathClassLoader"
+    ],
+    "package_install": [
+      "android.content.pm.PackageInstaller"
+    ]
+  },
+  "byte_arrays": {
+    "_comment": "arrays de bytes (fill-array-data, elemento de 1 byte) cujo conteudo lido como texto contem http:// ou https://",
+    "hex_max_bytes": 4096
+  }
+}
