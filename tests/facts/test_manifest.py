@@ -1,7 +1,11 @@
 import unittest
+from unittest import mock
 
-from apk_facts.tools import xmltree
 from apk_facts.facts import manifest
+from apk_facts.runner import Context
+from apk_facts.tools import xmltree
+
+from .. import fake_tool
 
 
 class TestManifest(unittest.TestCase):
@@ -22,3 +26,15 @@ class TestManifest(unittest.TestCase):
         root, _ = xmltree.parse('<manifest package="a.b"/>')
         s = manifest._summary(root)
         self.assertEqual((s["min_sdk"], s["application"], s["components"]), (None, None, []))
+
+
+class TestExtract(unittest.TestCase):
+    def test_extract(self):
+        xml = '<manifest package="a.b"><application/>\x01</manifest>'
+        tool = fake_tool.make("apkanalyzer", [{"when": "manifest print", "stdout": xml}])
+        with mock.patch.object(manifest.locate, "apkanalyzer", return_value=tool):
+            data, tools = manifest.extract(Context("a.apk", "00", "cfg.json"))
+        self.assertEqual(data["summary"]["package"], "a.b")
+        self.assertEqual(data["invalid_xml_chars_replaced"], 1)
+        self.assertEqual(data["tree"]["tag"], "manifest")
+        self.assertEqual(tools[0]["name"], "apkanalyzer")

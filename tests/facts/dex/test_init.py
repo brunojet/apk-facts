@@ -1,0 +1,47 @@
+"""Testes de facts/dex/__init__.py (extract e assemble)."""
+import json
+import os
+import tempfile
+import unittest
+from unittest import mock
+
+from apk_facts.facts import dex
+from apk_facts.runner import Context
+from apk_facts.tools import process
+from apk_facts.tools.android.locate import Tool
+
+RAW = {"calls": [1], "classes": [1, 2], "byte_arrays": [], "strings": [], "constants": [3],
+       "stats": [{"dex": "classes.dex"}], "lossy_text": 2}
+
+
+class TestAssemble(unittest.TestCase):
+    def test_five_facts_share_common_block(self):
+        cfg = {"call_targets": {"g": {}}, "string_targets": {"s": ["a.B"]}}
+        out = dex.assemble(RAW, json.dumps(cfg).encode())
+        self.assertEqual(sorted(out), sorted(dex.NAMES))
+        self.assertEqual((out["classes"]["count"], out["constants"]["constants"]), (2, [3]))
+        self.assertEqual((out["strings"]["lossy_text_count"], out["byte_arrays"]["count"]), (2, 0))
+        observed = out["calls"]["observed_targets"]
+        self.assertEqual((observed["call_targets"], observed["constant_targets"]), ({"g": {}}, {}))
+        self.assertEqual(len(observed["config_sha256"]), 64)
+
+    def test_lossy_text_default(self):
+        raw = dict(RAW)
+        del raw["lossy_text"]
+        self.assertEqual(dex.assemble(raw, b"{}")["calls"]["lossy_text_count"], 0)
+
+
+class TestExtract(unittest.TestCase):
+    def test_extract(self):
+        res = process.Result(0, "", "", 1.5, 200)
+        tool = Tool("dexlib2", ["python"], "dexlib2 3.0.9 via JPype")
+        jars = ["/x/smali-dexlib2-3.0.9.jar"]
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = os.path.join(tmp, "cfg.json")
+            with open(cfg, "w", encoding="utf-8") as f:
+                f.write("{}")
+            with mock.patch.object(dex.client, "run", return_value=(RAW, tool, res, jars)) as run:
+                datas, tools = dex.extract(Context("a.apk", "00", cfg))
+        self.assertEqual(run.call_args.args, (dex.DEXPASS, "a.apk", cfg))
+        self.assertEqual(datas["calls"]["count"], 1)
+        self.assertEqual((tools[0]["jars"], tools[0]["peak_rss_mb"]), (["smali-dexlib2-3.0.9.jar"], 200))

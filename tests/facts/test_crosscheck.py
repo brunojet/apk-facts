@@ -1,0 +1,73 @@
+import json
+import os
+import tempfile
+import unittest
+from unittest import mock
+
+from apk_facts.facts import crosscheck
+from apk_facts.runner import Context
+
+from .. import fake_tool
+
+CFG = {"call_targets": {"dcl": {"methods": {"dalvik.system.DexClassLoader": ["<init>"]}},
+                        "sdk": {"class_prefixes": ["com.sdk."]}}}
+
+
+def call(cls, meth, match):
+    return {"callee_class": cls, "callee_method": meth, "targets": [{"match": match}]}
+
+
+def write_json(path, obj):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(obj, f)
+
+
+class TestLoadCalls(unittest.TestCase):
+    def test_missing(self):
+        with self.assertRaisesRegex(RuntimeError, "precisa do calls.json"):
+            crosscheck.load_calls(None, "00")
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaisesRegex(RuntimeError, "precisa do calls.json"):
+            crosscheck.load_calls(tmp, "00")
+
+    def test_other_apk_or_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "calls.json")
+            write_json(path, {"ok": True, "apk": {"sha256": "11"}, "data": {}})
+            with self.assertRaisesRegex(RuntimeError, "outro APK"):
+                crosscheck.load_calls(tmp, "00")
+            write_json(path, {"ok": False, "apk": {"sha256": "00"}, "data": None})
+            with self.assertRaisesRegex(RuntimeError, "com erro"):
+                crosscheck.load_calls(tmp, "00")
+
+    def test_ok(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_json(os.path.join(tmp, "calls.json"), {"ok": True, "apk": {"sha256": "00"}, "data": {"calls": []}})
+            self.assertEqual(crosscheck.load_calls(tmp, "00"), {"calls": []})
+
+
+class TestCompare(unittest.TestCase):
+    def test_divergences(self):
+        t_methods = {"Ldalvik/system/DexClassLoader;": {"<init>": ["dcl"]}, "La/B;": {"run": ["x"]}}
+        calls = {"calls": [call("a.B", "run", "class"), call("com.sdk.Pay", "go", "class_prefix")]}
+        out = crosscheck.compare(calls, t_methods, [("Lcom/sdk/", "sdk")],
+                                 {("dalvik.system.DexClassLoader", "<init>")}, {"com.sdk.Pay", "com.sdk.Auth", "x.Y"})
+        self.assertEqual(out["referenced_without_call"], [{"class": "dalvik.system.DexClassLoader", "method": "<init>"}])
+        self.assertEqual(out["call_without_reference"], [{"class": "a.B", "method": "run"}])
+        self.assertEqual(out["referenced_prefix_classes"], 2)
+        self.assertEqual(out["referenced_prefix_classes_without_call"], ["com.sdk.Auth"])
+
+
+class TestExtract(unittest.TestCase):
+    def test_extract(self):
+        line = "M r\t1\t1\tdalvik.system.DexClassLoader void <init>(java.lang.String)\n"
+        tool = fake_tool.make("apkanalyzer", [{"when": "dex packages", "stdout": line}])
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = os.path.join(tmp, "cfg.json")
+            write_json(cfg, CFG)
+            write_json(os.path.join(tmp, "calls.json"),
+                       {"ok": True, "apk": {"sha256": "00"},
+                        "data": {"calls": [call("dalvik.system.DexClassLoader", "<init>", "class")]}})
+            with mock.patch.object(crosscheck.locate, "apkanalyzer", return_value=tool):
+                data, tools = crosscheck.extract(Context("a.apk", "00", cfg, tmp))
+        self.assertEqual((data["referenced_without_call"], data["call_without_reference"]), ([], []))
+        self.assertEqual(tools[0]["name"], "apkanalyzer")

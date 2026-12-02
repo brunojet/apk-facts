@@ -28,3 +28,24 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 apk_facts = ["data/*.json"]
+
+[project.optional-dependencies]
+dev = ["coverage[toml]>=7.10"]
+
+# Cobertura: python -m coverage run -m unittest discover -s tests -t .  &&  python -m coverage report
+# Linha + ramo. "subprocess" mede tambem os processos filhos (ex.: o dexpass nos testes com APK).
+# Windows e Linux medem partes diferentes (_windows.py / _posix.py): junte com `coverage combine`.
+[tool.coverage.run]
+branch = true
+source_pkgs = ["apk_facts"]
+patch = ["subprocess"]
+parallel = true
+relative_files = true
+
+[tool.coverage.paths]
+source = ["src/apk_facts", "*/src/apk_facts", "*\\src\\apk_facts"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+skip_covered = true

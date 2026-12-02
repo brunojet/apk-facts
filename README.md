@@ -204,6 +204,16 @@ Medido nas 3 amostras (40–71 MB), com Java 21:
 python -m unittest                                    # unitários (sem SDK), na raiz do projeto
 APK_SAMPLES_DIR=... ANDROID_HOME=... python -m unittest   # + amostras (tests/test_samples.py)
 ```
+
+Cobertura (linha + ramo, mínimo 90%, alvo 100%; configuração em `pyproject.toml`):
+```
+pip install -e .[dev]
+python -m coverage run -m unittest discover -s tests -t .
+python -m coverage combine && python -m coverage report
+```
+`_posix.py` só roda no Linux e `_windows.py` só no Windows: para o total real, rode nos dois e junte os
+arquivos `.coverage.*` com `coverage combine`. As ferramentas do SDK são trocadas nos testes unitários por
+`tests/fake_tool.py` (processo de verdade com saída pronta) e o APK por `tests/fake_apk.py` (zip criado na hora).
 `tests/` espelha `src/apk_facts/`: um arquivo de teste por módulo (`tests/facts/dex/detectors/test_calls.py`
 testa `facts/dex/detectors/calls.py`). Motor e detectores são testados sem JVM, com os objetos falsos de
 `tests/tools/dexlib2/fakes.py` (genéricos) e `tests/facts/dex/fakes.py` (opcodes dos detectores). Os
