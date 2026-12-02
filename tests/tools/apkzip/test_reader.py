@@ -49,7 +49,7 @@ class TestEntries(unittest.TestCase):
             self.assertEqual(elf.head(4), b"\x7fELF")
             self.assertEqual(elf.digest(head=4), (hashlib.sha256(b"\x7fELF" + b"\0" * 100).hexdigest(), b"\x7fELF"))
             with slip.extracted() as path:
-                self.assertRegex(os.path.basename(path), r"^entry-\w+\.bin$")  # o nome da entrada nunca vira caminho
+                self.assertEqual(os.path.basename(path), "entry.bin")  # o nome da entrada nunca vira caminho
                 with open(path, "rb") as f:
                     self.assertEqual(f.read(), b"zip slip")
                 tmpdir = os.path.dirname(path)

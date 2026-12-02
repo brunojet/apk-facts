@@ -1,8 +1,8 @@
 """Leitura segura do APK (zip).
 
 Limites contra zip bomb: acima deles a leitura ABORTA (ZipLimitError) e nada e lido. Conteudo lido em
-blocos de 1 MB (nunca a entrada inteira na memoria). Extracao so para um arquivo temporario de nome
-unico, numa pasta propria apagada no fim: o nome da entrada nunca vira caminho (sem zip slip)."""
+blocos de 1 MB (nunca a entrada inteira na memoria). Extracao so para entry.bin numa subpasta temporaria
+unica, numa pasta propria apagada no fim: o nome da entrada nunca vira caminho (sem zip slip)."""
 import contextlib
 import hashlib
 import os
@@ -66,15 +66,16 @@ class Entry:
 
     @contextlib.contextmanager
     def extracted(self):
-        """Caminho de um arquivo temporario (nome unico, nunca o da entrada) com o conteudo; apagado ao sair."""
-        fd, path = tempfile.mkstemp(prefix="entry-", suffix=".bin", dir=self._apk.tmpdir())
+        """Caminho de um arquivo temporario com o conteudo: <subpasta unica>/entry.bin (o nome da entrada nunca
+        vira caminho). Subpasta e arquivo sao apagados ao sair."""
+        work = tempfile.mkdtemp(prefix="entry-", dir=self._apk.tmpdir())
+        path = os.path.join(work, "entry.bin")
         try:
-            with self._apk.zip.open(self.info) as src, os.fdopen(fd, "wb") as dst:
+            with self._apk.zip.open(self.info) as src, open(path, "wb") as dst:
                 shutil.copyfileobj(src, dst, CHUNK)
             yield path
         finally:
-            if os.path.exists(path):
-                os.remove(path)
+            shutil.rmtree(work, ignore_errors=True)
 
 
 class ApkZip:

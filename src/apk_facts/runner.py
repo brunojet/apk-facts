@@ -2,6 +2,7 @@
 (o fato com erro sai com ok=false)."""
 import json
 import os
+import shutil
 import tempfile
 import time
 from dataclasses import dataclass
@@ -117,15 +118,16 @@ def _refuse(apk_path, sections, out_dir, err):
 
 
 def write(doc, path):
-    """Grava o JSON de forma atomica: temporario unico na mesma pasta e os.replace no fim. Quem le nunca ve
-    arquivo pela metade, e duas execucoes no mesmo destino nao disputam o mesmo temporario (vale a ultima)."""
+    """Grava o JSON de forma atomica: subpasta temporaria unica na pasta de destino, arquivo com o nome final
+    dentro dela e os.replace no fim (mesmo disco). Quem le nunca ve arquivo pela metade, duas execucoes no
+    mesmo destino nao disputam o mesmo temporario (vale a ultima), e a subpasta sempre e apagada."""
     folder = os.path.dirname(os.path.abspath(path))
     os.makedirs(folder, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(prefix=os.path.basename(path) + ".", suffix=".tmp", dir=folder)
+    work = tempfile.mkdtemp(prefix=".apkfacts-", dir=folder)
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
+        tmp = os.path.join(work, os.path.basename(path))
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump(doc, f, ensure_ascii=False, indent=1)
         os.replace(tmp, path)
-    except BaseException:
-        os.remove(tmp)
-        raise
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
