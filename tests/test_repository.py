@@ -4,7 +4,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOLDERS = ("src", "tests", ".vscode")
-TOP_FILES = (".gitignore", ".env", "LICENSE", "README.md", "pyproject.toml")
+TOP_FILES = (".gitattributes", ".gitignore", ".env", "LICENSE", "README.md", "pyproject.toml")
 TEXT = (".py", ".json", ".toml", ".md", ".txt", ".cfg", ".ini")
 SKIP = {"__pycache__", ".claude", ".git"}
 
@@ -29,3 +29,13 @@ class TestRepository(unittest.TestCase):
             if data and not data.endswith(b"\n"):
                 missing.append(os.path.relpath(path, ROOT))
         self.assertEqual(missing, [], "arquivos sem quebra de linha no fim")
+
+    def test_every_file_uses_lf(self):
+        """Fim de linha Linux (LF) em todo arquivo, como no repositorio (.gitattributes: eol=lf). CRLF faz o
+        diff mostrar o arquivo inteiro reescrito."""
+        crlf = []
+        for path in project_files():
+            with open(path, "rb") as f:
+                if b"\r\n" in f.read():
+                    crlf.append(os.path.relpath(path, ROOT))
+        self.assertEqual(crlf, [], "arquivos com CRLF (Windows): converta para LF")

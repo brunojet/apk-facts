@@ -1,0 +1,7 @@
+# Todo arquivo de texto no repositorio e no disco com LF (Linux), em qualquer sistema.
+* text=auto eol=lf
+
+*.apk binary
+*.jar binary
+*.so binary
+*.png binary
