@@ -48,10 +48,19 @@ def _writable_dir(path, what):
     return []
 
 
-def _settings():
-    """Variaveis de ambiente da execucao (heap da JVM, timeout, limite de saida)."""
+NO_TOOLS = {"files"}                     # so zipfile: nenhuma ferramenta externa
+NO_JVM = NO_TOOLS | {"native_libs"}       # llvm: ferramenta externa sem JVM
+
+
+def _settings(sections):
+    """Variaveis de ambiente da execucao que os fatos pedidos usam (heap da JVM, timeout, limite de saida)."""
+    reads = []
+    if any(s not in NO_JVM for s in sections):
+        reads.append(locate.jvm_xmx)
+    if any(s not in NO_TOOLS for s in sections):
+        reads += [process.default_timeout, process.default_max_output]
     found = []
-    for read in (locate.jvm_xmx, process.default_timeout, process.default_max_output):
+    for read in reads:
         try:
             read()
         except ValueError as e:
@@ -85,7 +94,7 @@ def _crosscheck(sections, out_dir, facts_dir):
 
 def problems(apk_path, config_path, sections, out_dir=None, facts_dir=None, out_file=None):
     """-> lista de problemas (vazia = pode rodar). out_file: arquivo que o chamador vai gravar."""
-    found = apk_problems(apk_path) + _config(config_path) + _settings()
+    found = apk_problems(apk_path) + _config(config_path) + _settings(sections)
     if out_dir:
         found += _writable_dir(out_dir, "pasta de saida")
     if out_file:

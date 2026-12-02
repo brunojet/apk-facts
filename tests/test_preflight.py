@@ -76,10 +76,15 @@ class TestPreflightEdges(TestPreflight):
 
     def test_invalid_settings(self):
         with mock.patch.dict(os.environ, {"APK_FACTS_TIMEOUT": "5m", "APK_FACTS_JVM_XMX": "muito"}):
-            found = preflight.problems(self.apk, self.cfg, ["files"])
+            found = preflight.problems(self.apk, self.cfg, ["manifest"])
+            only_zip = preflight.problems(self.apk, self.cfg, ["files"])
+            no_jvm = preflight.problems(self.apk, self.cfg, ["native_libs"])
         self.assertEqual(len(found), 2)
         self.assertRegex(found[0], "APK_FACTS_JVM_XMX")
         self.assertRegex(found[1], "APK_FACTS_TIMEOUT invalido: '5m'")
+        self.assertEqual(only_zip, [])  # files nao roda ferramenta externa
+        self.assertEqual(len(no_jvm), 1)  # native_libs roda llvm (timeout), sem JVM
+        self.assertRegex(no_jvm[0], "APK_FACTS_TIMEOUT")
 
     def test_out_file(self):
         found = preflight.problems(self.apk, self.cfg, ["files"], out_file=self.tmp.name)

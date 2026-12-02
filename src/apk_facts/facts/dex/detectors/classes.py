@@ -4,6 +4,8 @@ from ..targets import java_name
 
 
 class Classes(Detector):
+    NAME = "classes"
+
     def __init__(self, cfg, jv):
         self.classes = []
 

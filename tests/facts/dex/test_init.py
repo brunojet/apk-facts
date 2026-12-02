@@ -44,8 +44,18 @@ class TestExtract(unittest.TestCase):
             used = b'{"api_level": 30}'
             with mock.patch.object(dex.client, "run", return_value=(RAW, tool, res, jars, used)) as run:
                 datas, tools = dex.extract(Context("a.apk", "00", cfg))
-        self.assertEqual(run.call_args.args, (dex.DEXPASS, "a.apk", cfg))
+        self.assertEqual(run.call_args.args, (dex.DEXPASS, "a.apk", cfg, ["--only", ",".join(dex.NAMES)]))
         self.assertEqual(datas["calls"]["count"], 1)
         # config_sha256 e o da copia que o filho usou, nao o do arquivo (que pode ter mudado)
         self.assertEqual(datas["calls"]["observed_targets"]["config_sha256"], hashlib.sha256(used).hexdigest())
         self.assertEqual((tools[0]["jars"], tools[0]["peak_rss_mb"]), (["smali-dexlib2-3.0.9.jar"], 200))
+
+
+class TestRequested(unittest.TestCase):
+    def test_only_requested_dex_facts(self):
+        self.assertEqual(dex.requested(["files", "strings", "calls"]), ["calls", "strings"])
+        self.assertEqual(dex.requested(None), list(dex.NAMES))
+
+    def test_assemble_partial(self):
+        raw = {"calls": [1], "stats": [], "lossy_text": 0}
+        self.assertEqual(list(dex.assemble(raw, b"{}")), ["calls"])

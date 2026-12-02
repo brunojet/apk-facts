@@ -2,7 +2,7 @@
 
 Limites contra zip bomb: acima deles a leitura ABORTA (ZipLimitError) e nada e lido. Conteudo lido em
 blocos de 1 MB (nunca a entrada inteira na memoria). Extracao so para um arquivo temporario de nome
-fixo, numa pasta propria apagada no fim: o nome da entrada nunca vira caminho (sem zip slip)."""
+unico, numa pasta propria apagada no fim: o nome da entrada nunca vira caminho (sem zip slip)."""
 import contextlib
 import hashlib
 import os
@@ -66,10 +66,10 @@ class Entry:
 
     @contextlib.contextmanager
     def extracted(self):
-        """Caminho de um arquivo temporario com o conteudo da entrada; apagado ao sair."""
-        path = os.path.join(self._apk.tmpdir(), "entry.bin")
+        """Caminho de um arquivo temporario (nome unico, nunca o da entrada) com o conteudo; apagado ao sair."""
+        fd, path = tempfile.mkstemp(prefix="entry-", suffix=".bin", dir=self._apk.tmpdir())
         try:
-            with self._apk.zip.open(self.info) as src, open(path, "wb") as dst:
+            with self._apk.zip.open(self.info) as src, os.fdopen(fd, "wb") as dst:
                 shutil.copyfileobj(src, dst, CHUNK)
             yield path
         finally:

@@ -28,7 +28,7 @@ def default_timeout():
 
 
 def default_max_output():
-    """Bytes de stdout ate matar a ferramenta: APK_FACTS_MAX_OUTPUT_MB (padrao 256)."""
+    """Bytes de saida (stdout + stderr) ate matar a ferramenta: APK_FACTS_MAX_OUTPUT_MB (padrao 256)."""
     return _env_int("APK_FACTS_MAX_OUTPUT_MB", 256) * 1024 * 1024
 
 
@@ -62,8 +62,12 @@ def tail(text, limit=TAIL_CHARS):
     return cut[nl + 1:] if 0 <= nl < len(cut) - 1 else cut
 
 
+def _size(f):
+    return os.fstat(f.fileno()).st_size
+
+
 def _read_end(f, limit=TAIL_CHARS):
-    f.seek(max(0, os.fstat(f.fileno()).st_size - limit * 4))  # ate 4 bytes por caractere em UTF-8
+    f.seek(max(0, _size(f) - limit * 4))  # ate 4 bytes por caractere em UTF-8
     return f.read().decode("utf-8", "replace")
 
 
@@ -106,8 +110,8 @@ def run(tool, args, timeout=None, max_output=None, check=True):
                 while not stop.wait(_TICK):
                     if time.time() - started > timeout:
                         why.append(("timeout", f"tempo limite de {timeout}s excedido"))
-                    elif os.fstat(out.fileno()).st_size > max_output:
-                        why.append(("output_limit", f"saida acima de {max_output} bytes"))
+                    elif _size(out) + _size(err) > max_output:
+                        why.append(("output_limit", f"saida (stdout + stderr) acima de {max_output} bytes"))
                     else:
                         continue
                     child.kill()

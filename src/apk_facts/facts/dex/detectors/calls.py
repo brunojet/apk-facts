@@ -34,6 +34,8 @@ def _target(h):
 
 
 class Calls(Detector):
+    NAME = "calls"
+
     def __init__(self, cfg, jv):
         self.opcodes = frozenset(getattr(jv.Opcode, n) for n in INVOKES)
         self._method_ref = jv.ReferenceType.METHOD

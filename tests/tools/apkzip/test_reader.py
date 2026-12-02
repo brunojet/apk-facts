@@ -49,7 +49,7 @@ class TestEntries(unittest.TestCase):
             self.assertEqual(elf.head(4), b"\x7fELF")
             self.assertEqual(elf.digest(head=4), (hashlib.sha256(b"\x7fELF" + b"\0" * 100).hexdigest(), b"\x7fELF"))
             with slip.extracted() as path:
-                self.assertEqual(os.path.basename(path), "entry.bin")  # o nome da entrada nunca vira caminho
+                self.assertRegex(os.path.basename(path), r"^entry-\w+\.bin$")  # o nome da entrada nunca vira caminho
                 with open(path, "rb") as f:
                     self.assertEqual(f.read(), b"zip slip")
                 tmpdir = os.path.dirname(path)
@@ -87,3 +87,18 @@ class TestReaderEdges(unittest.TestCase):
                 with apk.entries[0].extracted() as extracted:
                     os.remove(extracted)  # quem usou ja apagou: a saida nao deve falhar
         self.assertEqual((sha, head), (hashlib.sha256(data).hexdigest(), b"\x7fELF"))
+
+    def test_two_extractions_at_once_do_not_clash(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "a.apk")
+            with zipfile.ZipFile(path, "w") as z:
+                z.writestr("a.so", b"AAA")
+                z.writestr("b.so", b"BBB")
+            with apkzip.open_apk(path) as apk:
+                a, b = apk.entries
+                with a.extracted() as pa, b.extracted() as pb:
+                    with open(pa, "rb") as fa, open(pb, "rb") as fb:
+                        self.assertEqual((fa.read(), fb.read()), (b"AAA", b"BBB"))
+                self.assertEqual(os.listdir(apk.tmpdir()), [])

@@ -12,6 +12,8 @@ MAX_ARRAY_BYTES = 1 << 20
 
 
 class ByteArrays(Detector):
+    NAME = "byte_arrays"
+
     def __init__(self, cfg, jv):
         self.opcodes = frozenset((jv.Opcode.ARRAY_PAYLOAD,))
         self.hex_max = int(cfg.get("byte_arrays", {}).get("hex_max_bytes", 4096))

@@ -31,26 +31,34 @@ LIMITS = {
 }
 
 
+def requested(sections):
+    """Fatos do DEX pedidos (None = os cinco), na ordem de NAMES."""
+    return [n for n in NAMES if sections is None or n in sections]
+
+
 def extract(ctx):
-    """-> {"calls": data, "classes": data, "byte_arrays": data, "strings": data, "constants": data}, tools"""
-    raw, tool, res, jars, config_raw = client.run(DEXPASS, ctx.apk_path, ctx.config_path)
+    """-> {fato: data} dos fatos do DEX pedidos, tools. O filho so monta os detectores desses fatos: sem
+    byte_arrays, por exemplo, a DEX so entra no loop de instrucoes se calls/strings acharem alvo na tabela."""
+    names = requested(ctx.sections)
+    raw, tool, res, jars, config_raw = client.run(DEXPASS, ctx.apk_path, ctx.config_path,
+                                                  ["--only", ",".join(names)])
     rec = tool_record(tool, res)
     rec["jars"] = [os.path.basename(j) for j in jars]
     rec["jvm_xmx"] = locate.jvm_xmx()
     return assemble(raw, config_raw), [rec]
 
 
+# fato -> chave da lista no `data` do fato
+FIELDS = {"calls": "calls", "classes": "classes", "byte_arrays": "arrays", "strings": "strings",
+          "constants": "constants"}
+
+
 def assemble(raw, cfg_raw):
-    """JSON do processo filho + bytes da configuracao -> os cinco fatos (cada um com o bloco comum)."""
+    """JSON do processo filho + bytes da configuracao -> os fatos que o filho gerou (cada um com o bloco comum)."""
     cfg = json.loads(cfg_raw)
     observed = {"config_sha256": hashlib.sha256(cfg_raw).hexdigest(), "call_targets": cfg.get("call_targets", {}),
                 "string_targets": cfg.get("string_targets", {}),
                 "constant_targets": cfg.get("constant_targets", {})}
     common = {"dex_stats": raw["stats"], "lossy_text_count": raw.get("lossy_text", 0), "observed_targets": observed}
-    return {
-        "calls": dict(common, calls=raw["calls"], count=len(raw["calls"])),
-        "classes": dict(common, classes=raw["classes"], count=len(raw["classes"])),
-        "byte_arrays": dict(common, arrays=raw["byte_arrays"], count=len(raw["byte_arrays"])),
-        "strings": dict(common, strings=raw["strings"], count=len(raw["strings"])),
-        "constants": dict(common, constants=raw["constants"], count=len(raw["constants"])),
-    }
+    return {name: dict(common, **{field: raw[name]}, count=len(raw[name]))
+            for name, field in FIELDS.items() if name in raw}

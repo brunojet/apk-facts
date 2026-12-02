@@ -19,6 +19,7 @@ from .. import process
 
 EXE = ".exe" if os.name == "nt" else ""
 APKANALYZER_MAIN = "com.android.tools.apk.analyzer.ApkAnalyzerCli"
+JAVA_VERSION_TIMEOUT = 30  # segundos
 
 
 class ToolNotFound(RuntimeError):
@@ -93,8 +94,12 @@ def java():
 
 
 def java_version():
-    """Versao maior do Java (ex.: 17, 21)."""
-    p = subprocess.run([java(), "-version"], capture_output=True, text=True, errors="replace")
+    """Versao maior do Java (ex.: 17, 21), ou None se nao der para ler (inclusive se travar)."""
+    try:
+        p = subprocess.run([java(), "-version"], capture_output=True, text=True, errors="replace",
+                           stdin=subprocess.DEVNULL, timeout=JAVA_VERSION_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return None
     m = re.search(r'version "(\d+)(?:\.(\d+))?', p.stderr + p.stdout)
     if not m:
         return None
@@ -183,10 +188,17 @@ def _llvm(name):
         if hits:
             rev = _props(os.path.join(nd, "source.properties")).get("Pkg.Revision", "?")
             return Tool(name, [hits[0]], f"ndk {rev}")
-    p = shutil.which(name) or _highest(glob.glob(f"/usr/lib/llvm-*/bin/{name}"))
+    p = shutil.which(name) or _system_llvm(name)
     if p:
         return Tool(name, [p], "PATH " + p)
     raise ToolNotFound(f"{name} nao encontrado (ANDROID_NDK_HOME ou PATH)")
+
+
+def _system_llvm(name, base="/usr/lib"):
+    """<base>/llvm-<N>/bin/<name> da maior versao N (pacotes llvm-N do Linux), ou None."""
+    hits = [d for d in glob.glob(os.path.join(base, "llvm-*")) if os.path.isfile(os.path.join(d, "bin", name))]
+    newest = _highest(hits)
+    return os.path.join(newest, "bin", name) if newest else None
 
 
 def llvm_readelf():

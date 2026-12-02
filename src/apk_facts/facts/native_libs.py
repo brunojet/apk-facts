@@ -6,7 +6,9 @@ from ..tools import apkzip
 from ..tools.android import llvm, locate
 
 NAME = "native_libs"
-LIMITS = ["exports Java_* ausentes nao provam ausencia de JNI: registro dinamico (RegisterNatives) nao gera export"]
+LIMITS = ["exports Java_* ausentes nao provam ausencia de JNI: registro dinamico (RegisterNatives) nao gera export",
+          "llvm-readelf/llvm-nm com codigo != 0 NAO viram erro do fato (uma .so ruim nao apaga as outras): "
+          "ficam em readelf_exit_code e symbols.exit_code de cada biblioteca (readelf=null sem saida legivel)"]
 
 ELF_MAGIC = b"\x7fELF"
 JNI_NAMES = ("JNI_OnLoad", "JNI_OnUnload")

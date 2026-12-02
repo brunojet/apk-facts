@@ -284,3 +284,18 @@ class TestFallbacks(LocateCase):
             os.makedirs(os.path.join(self.root, "build-tools", v))
         self.env(ANDROID_HOME=self.root)
         self.assertTrue(locate.build_tools_dir().endswith("36.0.0-rc1"))  # versao numerica acima de nome com texto
+
+    def test_system_llvm_picks_highest_version_folder(self):
+        for v in ("14", "18", "9"):
+            os.makedirs(os.path.join(self.root, f"llvm-{v}", "bin"))
+            if v != "18":  # llvm-18 sem o binario: nao conta
+                open(os.path.join(self.root, f"llvm-{v}", "bin", "llvm-nm"), "w").close()
+        self.assertEqual(locate._system_llvm("llvm-nm", base=self.root),
+                         os.path.join(self.root, "llvm-14", "bin", "llvm-nm"))
+        self.assertIsNone(locate._system_llvm("llvm-readelf", base=self.root))
+
+    def test_java_version_that_hangs_is_unknown(self):
+        self.env(APK_FACTS_JAVA="java")
+        with mock.patch.object(locate.subprocess, "run", side_effect=subprocess.TimeoutExpired("java", 30)) as run:
+            self.assertIsNone(locate.java_version())
+        self.assertEqual(run.call_args.kwargs["timeout"], locate.JAVA_VERSION_TIMEOUT)

@@ -27,6 +27,8 @@ def _spellings(name):
 
 
 class Strings(Detector):
+    NAME = "strings"
+
     def __init__(self, cfg, jv):
         self.opcodes = frozenset((jv.Opcode.CONST_STRING, jv.Opcode.CONST_STRING_JUMBO))
         self.t_strings = string_forms(cfg)
@@ -56,7 +58,7 @@ class Strings(Detector):
             e = self.strings[key] = {"dex": site.dex, "class": java_name(site.class_desc),
                                      "method": site.method_name, "proto": site.method_proto, "value": v,
                                      "target_class": cls_name, "group": group,
-                                     "groups": sorted({g for g, _ in targets}), "count": 0}
+                                     "groups": list(dict.fromkeys(g for g, _ in targets)), "count": 0}
         e["count"] += 1
 
     def dex_stats(self, dex):

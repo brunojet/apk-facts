@@ -17,9 +17,9 @@ from apk_facts.facts.dex import detectors
 from apk_facts.tools.dexlib2 import engine, jvm
 
 
-def scan(apk_path, cfg, classpath, xmx):
+def scan(apk_path, cfg, classpath, xmx, names=None):
     jv = jvm.start(classpath, xmx)
-    dets = detectors.build(cfg, jv)
+    dets = detectors.build(cfg, jv, names)
     stats = engine.walk(jvm.open_dexes(apk_path, cfg.get("api_level", 30)), dets)
     return collect(dets, stats, engine.lossy_text())
 
@@ -42,11 +42,12 @@ def main(argv=None):
     ap.add_argument("--classpath", required=True, help="jars separados por os.pathsep")
     ap.add_argument("--xmx", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--only", help="fatos separados por virgula (padrao: todos)")
     a = ap.parse_args(argv)
     with open(a.config, encoding="utf-8") as f:
         cfg = json.load(f)
     t0 = time.time()
-    data = scan(a.apk, cfg, a.classpath.split(os.pathsep), a.xmx)
+    data = scan(a.apk, cfg, a.classpath.split(os.pathsep), a.xmx, a.only.split(",") if a.only else None)
     data["seconds"] = round(time.time() - t0, 2)
     with open(a.out, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False)

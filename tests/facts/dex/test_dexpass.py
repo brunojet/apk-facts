@@ -27,9 +27,9 @@ class TestDexpass(unittest.TestCase):
                 mock.patch.object(dexpass.jvm, "open_dexes", return_value=dexes) as open_dexes, \
                 mock.patch.object(dexpass.detectors, "build", return_value=[Det("calls")]) as build, \
                 mock.patch.object(dexpass.engine, "walk", return_value=["stats"]) as walk:
-            out = dexpass.scan("a.apk", {"api_level": 28}, ["a.jar"], "256m")
+            out = dexpass.scan("a.apk", {"api_level": 28}, ["a.jar"], "256m", ["calls"])
         start.assert_called_once_with(["a.jar"], "256m")
-        build.assert_called_once_with({"api_level": 28}, "jv")
+        build.assert_called_once_with({"api_level": 28}, "jv", ["calls"])
         open_dexes.assert_called_once_with("a.apk", 28)
         self.assertEqual(walk.call_args.args[0], dexes)
         self.assertEqual((out["calls"], out["stats"]), (["calls"], ["stats"]))
@@ -40,11 +40,11 @@ class TestDexpass(unittest.TestCase):
             with open(cfg, "w", encoding="utf-8") as f:
                 f.write('{"api_level": 30}')
             argv = ["--apk", "a.apk", "--config", cfg, "--classpath", os.pathsep.join(["a.jar", "b.jar"]),
-                    "--xmx", "1g", "--out", out]
+                    "--xmx", "1g", "--out", out, "--only", "calls,strings"]
             with mock.patch.object(dexpass, "scan", return_value={"calls": []}) as scan:
                 rc = dexpass.main(argv)
             with open(out, encoding="utf-8") as f:
                 data = json.load(f)
         self.assertEqual(rc, 0)
-        self.assertEqual(scan.call_args.args, ("a.apk", {"api_level": 30}, ["a.jar", "b.jar"], "1g"))
+        self.assertEqual(scan.call_args.args, ("a.apk", {"api_level": 30}, ["a.jar", "b.jar"], "1g", ["calls", "strings"]))
         self.assertIn("seconds", data)

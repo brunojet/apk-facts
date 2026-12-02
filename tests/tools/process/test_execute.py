@@ -36,10 +36,16 @@ class TestRun(unittest.TestCase):
         self.assertEqual((d["reason"], d["stdout_tail"]), ("timeout", "comecou"))
 
     def test_output_limit(self):
-        with self.assertRaisesRegex(process.ToolError, "saida acima") as cm:
+        with self.assertRaisesRegex(process.ToolError, "saida \\(stdout \\+ stderr\\) acima") as cm:
             process.run(py("import sys\nwhile True: sys.stdout.write('x'*65536)"), [], max_output=1 << 20)
         self.assertEqual(cm.exception.reason, "output_limit")
         self.assertLessEqual(len(cm.exception.stdout_tail), execute.TAIL_CHARS)
+
+    def test_stderr_flood_is_limited_too(self):
+        with self.assertRaises(process.ToolError) as cm:
+            process.run(py("import sys\nwhile True: sys.stderr.write('e'*65536)"), [], max_output=1 << 20)
+        self.assertEqual(cm.exception.reason, "output_limit")
+        self.assertLessEqual(len(cm.exception.stderr_tail), execute.TAIL_CHARS)
 
     def test_many_short_runs(self):
         """Muitas execucoes curtas seguidas: o vigia e a espera nunca disputam o mesmo processo."""

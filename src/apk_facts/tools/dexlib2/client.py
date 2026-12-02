@@ -19,8 +19,9 @@ def tool(module):
     return Tool("dexlib2", [sys.executable, "-m", module], f"dexlib2 {locate.dexlib2_version(jars)} via JPype"), jars
 
 
-def run(module, apk_path, config_path):
-    """-> (dict gravado pelo modulo, Tool, process.Result, jars, bytes da configuracao usada)"""
+def run(module, apk_path, config_path, extra_args=()):
+    """-> (dict gravado pelo modulo, Tool, process.Result, jars, bytes da configuracao usada).
+    extra_args: argumentos proprios do modulo, depois dos do contrato."""
     t, jars = tool(module)
     with open(config_path, "rb") as f:
         config_raw = f.read()
@@ -29,6 +30,7 @@ def run(module, apk_path, config_path):
         with open(config_copy, "wb") as f:
             f.write(config_raw)
         res = process.run(t, ["--apk", apk_path, "--config", config_copy,
-                              "--classpath", os.pathsep.join(jars), "--xmx", locate.jvm_xmx(), "--out", out])
+                              "--classpath", os.pathsep.join(jars), "--xmx", locate.jvm_xmx(), "--out", out]
+                          + list(extra_args))
         with open(out, encoding="utf-8") as f:
             return json.load(f), t, res, jars, config_raw

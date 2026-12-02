@@ -27,6 +27,13 @@ class TestStrings(unittest.TestCase):
         e = s.result()["strings"][0]
         self.assertEqual((e["group"], e["groups"]), ("dcl", ["dcl", "loaders"]))
 
+    def test_groups_follow_config_order(self):
+        s = Strings({"string_targets": {"z": ["a.B"], "a": ["a.B"]}}, jv())
+        s.index("classes.dex", dex_with(strings=["a.B"]))
+        s.on_instruction(site(), _const("a.B"))
+        e = s.result()["strings"][0]
+        self.assertEqual((e["group"], e["groups"]), ("z", ["z", "a"]))
+
     def test_index_and_instruction(self):
         d = Strings(CFG, jv())
         self.assertFalse(d.index("classes.dex", dex_with(strings=["oi", "dalvik.system"])))  # so igualdade exata

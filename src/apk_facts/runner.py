@@ -2,6 +2,7 @@
 (o fato com erro sai com ok=false)."""
 import json
 import os
+import tempfile
 import time
 from dataclasses import dataclass
 
@@ -29,6 +30,7 @@ class Context:
     apk_sha256: str
     config_path: str
     facts_dir: object = None
+    sections: object = None  # fatos pedidos (None = todos)
 
 
 def _limits(name):
@@ -51,7 +53,8 @@ def run(apk_path, sections=DEFAULT, config_path=None, facts_dir=None, out_dir=No
     found = preflight.problems(apk_path, config_path, sections, out_dir, facts_dir, out_file)
     if found:
         _refuse(apk_path, sections, out_dir, preflight.PreflightError(found))
-    ctx = Context(apk_path, sha256_file(apk_path), config_path, preflight.calls_dir(sections, out_dir, facts_dir))
+    ctx = Context(apk_path, sha256_file(apk_path), config_path, preflight.calls_dir(sections, out_dir, facts_dir),
+                  list(sections))
     docs = {}
 
     def done(name, data, started, tools, exc):
@@ -114,8 +117,15 @@ def _refuse(apk_path, sections, out_dir, err):
 
 
 def write(doc, path):
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(doc, f, ensure_ascii=False, indent=1)
-    os.replace(tmp, path)
+    """Grava o JSON de forma atomica: temporario unico na mesma pasta e os.replace no fim. Quem le nunca ve
+    arquivo pela metade, e duas execucoes no mesmo destino nao disputam o mesmo temporario (vale a ultima)."""
+    folder = os.path.dirname(os.path.abspath(path))
+    os.makedirs(folder, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=os.path.basename(path) + ".", suffix=".tmp", dir=folder)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(doc, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, path)
+    except BaseException:
+        os.remove(tmp)
+        raise

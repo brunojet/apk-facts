@@ -4,6 +4,7 @@
 - referenced_without_call: API-alvo referenciada pelo APK sem chamada direta encontrada;
 - call_without_reference:  chamada encontrada sem a referencia correspondente na lista do apkanalyzer.
 Divergencia e registrada, nao interpretada (ex.: referencia usada so por method handle nao e chamada)."""
+import hashlib
 import json
 import os
 
@@ -16,8 +17,8 @@ LIMITS = ["comparacao por classe + nome do metodo (sem assinatura); nivel do APK
           "prefixos-alvo: so classes referenciadas e NAO definidas no APK entram na comparacao (tipos array X[] nao entram)"]
 
 
-def load_calls(facts_dir, apk_sha256):
-    """-> `data` do calls.json do MESMO APK, ou RuntimeError."""
+def load_calls(facts_dir, apk_sha256, config_sha256=None):
+    """-> `data` do calls.json do MESMO APK (e, com config_sha256, da MESMA configuracao), ou RuntimeError."""
     calls_path = os.path.join(facts_dir, "calls.json") if facts_dir else None
     if not calls_path or not os.path.isfile(calls_path):
         raise RuntimeError("crosscheck precisa do calls.json (rode `apk-facts calls` antes ou use --facts-dir)")
@@ -25,13 +26,18 @@ def load_calls(facts_dir, apk_sha256):
         calls_doc = json.load(f)
     if not calls_doc.get("ok") or calls_doc["apk"]["sha256"] != apk_sha256:
         raise RuntimeError("calls.json com erro ou de outro APK")
+    used = (calls_doc["data"].get("observed_targets") or {}).get("config_sha256")
+    if config_sha256 and used != config_sha256:
+        raise RuntimeError(f"calls.json gerado com outra configuracao (config_sha256 {used}, atual {config_sha256}): "
+                           "gere o calls de novo com a mesma --config")
     return calls_doc["data"]
 
 
 def extract(ctx):
-    calls = load_calls(ctx.facts_dir, ctx.apk_sha256)
-    with open(ctx.config_path, encoding="utf-8") as f:
-        t_methods, t_prefixes, _ = load_targets(json.load(f))
+    with open(ctx.config_path, "rb") as f:
+        config_raw = f.read()
+    calls = load_calls(ctx.facts_dir, ctx.apk_sha256, hashlib.sha256(config_raw).hexdigest())
+    t_methods, t_prefixes, _ = load_targets(json.loads(config_raw))
     tool = locate.apkanalyzer()
     ref_methods, ref_classes, res = apkanalyzer.dex_packages(tool, ctx.apk_path)
     return compare(calls, t_methods, t_prefixes, ref_methods, ref_classes), [tool_record(tool, res)]

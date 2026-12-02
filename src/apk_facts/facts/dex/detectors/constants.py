@@ -39,6 +39,8 @@ def value_of(iv):
 
 
 class Constants(Detector):
+    NAME = "constants"
+
     def __init__(self, cfg, jv):
         self.prefixes = prefixes(cfg)
         self.constants = []

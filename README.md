@@ -27,7 +27,7 @@ entregam. Não há código Java nem leitor de formato binário escrito à mão (
 | `calls` | chamadas **diretas** a APIs-alvo: quem chama, API chamada, nº de ocorrências | ausência não prova ausência (reflexão, código carregado em execução, nativo) |
 | `classes` | classes do APK: superclasse, interfaces, flags | classes do Android/Java não estão na tabela |
 | `byte_arrays` | arrays de bytes que, lidos como texto, contêm `http://`/`https://` (+ hex) | bytes cifrados não aparecem; array acima de 1 MB não é lido (contado em `dex_stats[].byte_arrays_over_limit`) |
-| `strings` | strings constantes **iguais** ao nome de uma classe-alvo (`a.b.C`, `a/b/C` ou `La/b/C;`), com quem as usa; `groups` traz todos os grupos da classe (`group` = o primeiro) | nome cifrado ou montado por partes não aparece |
+| `strings` | strings constantes **iguais** ao nome de uma classe-alvo (`a.b.C`, `a/b/C` ou `La/b/C;`), com quem as usa; `groups` traz todos os grupos da classe, na ordem da configuração (`group` = o primeiro) | nome cifrado ou montado por partes não aparece |
 | `constants` | campos `static final` com valor constante nas classes dos prefixos de `constant_targets` (ex.: `BuildConfig.VERSION_NAME` de um SDK) | constante que o R8 copiou para o uso e removeu, campo atribuído em `<clinit>` e classe ofuscada não aparecem |
 | `native_libs` | cada ELF: cabeçalho, NEEDED, build-id (readelf JSON), exports JNI, imports | export JNI ausente não prova nada (`RegisterNatives`) |
 | `crosscheck` | referências do apkanalyzer × chamadas da dexlib2 e as divergências | comparação por classe + nome, nível APK |
@@ -76,7 +76,9 @@ Qual campo é "a versão" é decisão do consumidor.
   (`on_class`, `index`, `opcodes` + `on_instruction`, `dex_stats`, `result`).
 - `facts/dex/dexpass.py`: o processo filho; só junta JVM, detectores (com a configuração) e motor.
 
-Novo fato do DEX = novo módulo em `facts/dex/detectors/` incluído em `DETECTORS`; o motor não muda.
+Novo fato do DEX = novo módulo em `facts/dex/detectors/` (classe com `NAME` = nome do fato) incluído em
+`DETECTORS`; o motor não muda. O processo filho monta só os detectores dos fatos pedidos (`--only`): pedir
+só `classes` não faz loop de instruções; `dex_stats` traz os números dos detectores que rodaram.
 
 ### `calls`: como uma chamada casa com um alvo
 - `class`: a classe e o método são iguais ao alvo (ex.: `dalvik.system.DexClassLoader.<init>`).
@@ -140,10 +142,10 @@ inclusive estouro de heap da JVM, vira `ok=false` com `data=null`, e o gate trat
 ### Entrada inválida para tudo antes (preflight)
 Antes de qualquer ferramenta: o APK existe, é arquivo, não é vazio, é zip, respeita os limites contra zip
 bomb e tem `AndroidManifest.xml`; a configuração é JSON e os tipos de `call_targets`, `string_targets`,
-`constant_targets`, `byte_arrays` e `api_level` estão certos; `APK_FACTS_JVM_XMX`, `APK_FACTS_TIMEOUT` e
-`APK_FACTS_MAX_OUTPUT_MB` são válidos; a pasta de saída (e o arquivo de `--out`) aceita escrita; o
+`constant_targets`, `byte_arrays` e `api_level` estão certos; `APK_FACTS_JVM_XMX` (fatos com JVM),
+`APK_FACTS_TIMEOUT` e `APK_FACTS_MAX_OUTPUT_MB` (fatos com ferramenta externa) são válidos; a pasta de saída (e o arquivo de `--out`) aceita escrita; o
 `crosscheck` sozinho acha o `calls.json`, e junto com `calls` tem pasta de saída (lê o `calls.json`
-recém-gerado, nunca um antigo). Se algo falha, nenhuma ferramenta roda: cada fato pedido sai
+recém-gerado, nunca um antigo; um `calls.json` gerado com outra configuração é recusado). Se algo falha, nenhuma ferramenta roda: cada fato pedido sai
 com `ok=false` (stage `preflight`), a CLI lista os problemas e sai com código 3.
 
 ## Uso
@@ -174,7 +176,7 @@ Em Python: `from apk_facts import run; docs = run("app.apk", ["calls", "signatur
 | `JAVA_HOME` | Java **17+** (exigido pelo apkanalyzer do cmdline-tools 23) |
 | `APK_FACTS_JVM_XMX` | heap de toda JVM (padrão `512m`) |
 | `APK_FACTS_DEXLIB2_CLASSPATH` | opcional: jars da dexlib2/baksmali/guava (padrão: os do cmdline-tools) |
-| `APK_FACTS_TIMEOUT`, `APK_FACTS_MAX_OUTPUT_MB` | limites por execução de ferramenta (300 s, 256 MB) |
+| `APK_FACTS_TIMEOUT`, `APK_FACTS_MAX_OUTPUT_MB` | limites por execução de ferramenta (300 s, 256 MB de stdout + stderr) |
 | `APK_FACTS_APKSIGNER`, `APK_FACTS_LLVM_READELF`, `APK_FACTS_LLVM_NM`, `APK_FACTS_JAVA` | overrides |
 
 ## Memória e execução

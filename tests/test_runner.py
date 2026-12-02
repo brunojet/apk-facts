@@ -30,7 +30,7 @@ class TestRun(RunnerCase):
         with open(os.path.join(self.out, "files.json"), encoding="utf-8") as f:
             self.assertEqual(json.load(f), docs["files"])
         self.assertTrue(docs["files"]["ok"])
-        self.assertFalse(os.path.exists(os.path.join(self.out, "files.json.tmp")))
+        self.assertEqual(os.listdir(self.out), ["files.json"])  # nenhum temporario sobra
 
     def test_error_in_one_fact_does_not_stop_the_others(self):
         with mock.patch.object(runner.SIMPLE["signature"], "extract", side_effect=RuntimeError("quebrou")):
@@ -44,6 +44,7 @@ class TestRun(RunnerCase):
         with mock.patch.object(runner.dex, "extract", return_value=(datas, [])) as extract:
             docs = runner.run(self.apk, ["calls", "strings"])
         self.assertEqual(extract.call_count, 1)
+        self.assertEqual(extract.call_args.args[0].sections, ["calls", "strings"])
         self.assertEqual(sorted(docs), ["calls", "strings"])
 
     def test_dex_error_goes_to_every_dex_fact(self):
@@ -64,3 +65,12 @@ class TestRefuse(RunnerCase):
             with self.assertRaises(runner.preflight.PreflightError):
                 runner._refuse(self.apk, ["files"], self.out, err)
         self.assertEqual(len(err.docs["files"]["apk"]["sha256"]), 64)
+
+
+class TestWrite(unittest.TestCase):
+    def test_failed_write_leaves_no_temporary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = os.path.join(tmp, "x.json")
+            with self.assertRaises(TypeError):
+                runner.write({"nao": object()}, target)  # nao serializavel
+            self.assertEqual(os.listdir(tmp), [])

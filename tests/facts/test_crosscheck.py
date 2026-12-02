@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import tempfile
@@ -64,10 +65,23 @@ class TestExtract(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             cfg = os.path.join(tmp, "cfg.json")
             write_json(cfg, CFG)
+            with open(cfg, "rb") as f:
+                cfg_sha = hashlib.sha256(f.read()).hexdigest()
             write_json(os.path.join(tmp, "calls.json"),
                        {"ok": True, "apk": {"sha256": "00"},
-                        "data": {"calls": [call("dalvik.system.DexClassLoader", "<init>", "class")]}})
+                        "data": {"calls": [call("dalvik.system.DexClassLoader", "<init>", "class")],
+                                 "observed_targets": {"config_sha256": cfg_sha}}})
             with mock.patch.object(crosscheck.locate, "apkanalyzer", return_value=tool):
                 data, tools = crosscheck.extract(Context("a.apk", "00", cfg, tmp))
         self.assertEqual((data["referenced_without_call"], data["call_without_reference"]), ([], []))
         self.assertEqual(tools[0]["name"], "apkanalyzer")
+
+    def test_calls_from_other_config_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cfg = os.path.join(tmp, "cfg.json")
+            write_json(cfg, CFG)
+            write_json(os.path.join(tmp, "calls.json"),
+                       {"ok": True, "apk": {"sha256": "00"},
+                        "data": {"calls": [], "observed_targets": {"config_sha256": "outra"}}})
+            with self.assertRaisesRegex(RuntimeError, "outra configuracao"):
+                crosscheck.extract(Context("a.apk", "00", cfg, tmp))
