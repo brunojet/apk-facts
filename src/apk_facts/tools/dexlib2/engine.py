@@ -53,6 +53,15 @@ def lossy_text():
     return _LOSSY[0]
 
 
+def array_bytes(ins, limit):
+    """Instrucao ARRAY_PAYLOAD -> bytes dos elementos (cada um & 0xFF), ou None se tiver mais de `limit`
+    elementos: o tamanho e consultado antes, e nada acima do limite atravessa a ponte JVM -> Python."""
+    elems = ins.getArrayElements()
+    if elems.size() > limit:
+        return None
+    return bytes(int(x) & 0xFF for x in elems)
+
+
 def proto(method):
     return "(" + "".join(js(p) for p in method.getParameterTypes()) + ")" + js(method.getReturnType())
 

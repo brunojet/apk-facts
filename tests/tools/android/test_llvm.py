@@ -36,3 +36,10 @@ class TestRun(unittest.TestCase):
         tool = fake_tool.make("llvm-nm", [{"stdout": "Java_a_B_c T 0 0\nmalloc U\n"}])
         n = llvm.nm(tool, "x.so")
         self.assertEqual((n.defined, n.imported, n.exit_code), (["Java_a_B_c"], ["malloc"], 0))
+
+    def test_readelf_unexpected_json_shape(self):
+        for stdout in ("[]", "[1]", '"texto"'):
+            tool = fake_tool.make("llvm-readelf", [{"stdout": stdout}])
+            self.assertIsNone(llvm.readelf(tool, "x.so").elf)
+        tool = fake_tool.make("llvm-readelf", [{"stdout": '{"FileSummary": {}}'}])
+        self.assertEqual(llvm.readelf(tool, "x.so").elf, {"FileSummary": {}, "NeededLibraries": []})

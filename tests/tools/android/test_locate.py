@@ -226,6 +226,13 @@ class TestDoctor(LocateCase):
         self.assertEqual(st["llvm-nm"], {"ok": False, "info": "sem nm"})
         self.assertEqual((st["dexlib2"]["info"], st["jvm_xmx"]["info"]), ("dexlib2 3.0.9", "512m"))
         self.assertIn("cryptography", st)
+        self.assertEqual((st["timeout"]["info"], st["max_output"]["info"]), ("300s", "256 MB"))
+
+    def test_invalid_setting_is_reported_not_raised(self):
+        with mock.patch.dict(os.environ, {"APK_FACTS_JVM_XMX": "x", "APK_FACTS_TIMEOUT": "0"}):
+            st = locate.doctor()
+        self.assertEqual((st["jvm_xmx"]["ok"], st["timeout"]["ok"]), (False, False))
+        self.assertIn("APK_FACTS_TIMEOUT", st["timeout"]["info"])
 
     def test_old_java_blocks_apkanalyzer(self):
         tool = locate.Tool("x", ["x"], "v1")
@@ -271,3 +278,9 @@ class TestFallbacks(LocateCase):
             os.makedirs(os.path.join(self.root, "build-tools", v))
         self.env(ANDROID_HOME=self.root, ANDROID_BUILD_TOOLS_VERSION="34.0.0")
         self.assertTrue(locate.build_tools_dir().endswith("34.0.0"))
+
+    def test_mixed_version_names_do_not_break(self):
+        for v in ("35.0.0", "android-4.4W", "36.0.0-rc1"):
+            os.makedirs(os.path.join(self.root, "build-tools", v))
+        self.env(ANDROID_HOME=self.root)
+        self.assertTrue(locate.build_tools_dir().endswith("36.0.0-rc1"))  # versao numerica acima de nome com texto

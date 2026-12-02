@@ -21,7 +21,8 @@ LIMITS = {
               "(reflexao, codigo carregado em tempo de execucao e codigo nativo nao aparecem)"],
     "classes": ["somente classes definidas nos DEX do APK; classes do Android/Java nao estao na tabela"],
     "byte_arrays": ["somente arrays fill-array-data de 1 byte cujo conteudo, lido como texto, contem http:// "
-                    "ou https://; bytes cifrados/ofuscados nao aparecem: ausencia nao prova nada"],
+                    "ou https://; bytes cifrados/ofuscados nao aparecem: ausencia nao prova nada",
+                    "arrays com mais de 1 MB nao sao lidos (contados em dex_stats[].byte_arrays_over_limit)"],
     "strings": ["somente const-string IGUAL ao nome de uma classe-alvo (a.b.C, a/b/C ou La/b/C;); "
                 "nome cifrado, montado por partes ou ofuscado nao aparece: ausencia nao prova nada"],
     "constants": ["somente campos static final com valor inicial gravado no DEX, em classes dos prefixos de "
@@ -32,12 +33,11 @@ LIMITS = {
 
 def extract(ctx):
     """-> {"calls": data, "classes": data, "byte_arrays": data, "strings": data, "constants": data}, tools"""
-    raw, tool, res, jars = client.run(DEXPASS, ctx.apk_path, ctx.config_path)
+    raw, tool, res, jars, config_raw = client.run(DEXPASS, ctx.apk_path, ctx.config_path)
     rec = tool_record(tool, res)
     rec["jars"] = [os.path.basename(j) for j in jars]
     rec["jvm_xmx"] = locate.jvm_xmx()
-    with open(ctx.config_path, "rb") as f:
-        return assemble(raw, f.read()), [rec]
+    return assemble(raw, config_raw), [rec]
 
 
 def assemble(raw, cfg_raw):

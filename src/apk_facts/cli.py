@@ -55,10 +55,13 @@ def _single(name, argv=None, prog=None):
         p.add_argument("--facts-dir", required=True, help="pasta com o calls.json do mesmo APK")
     a = p.parse_args(argv)
     try:
-        docs = runner.run(a.apk, [name], a.config, getattr(a, "facts_dir", None))
+        docs = runner.run(a.apk, [name], a.config, getattr(a, "facts_dir", None), out_file=a.out)
     except PreflightError as e:
         _refused(e)
-        _emit(e.docs[name], a.out)
+        try:
+            _emit(e.docs[name], a.out)
+        except OSError:
+            pass  # --out sem escrita ja esta entre os problemas
         return 3
     _emit(docs[name], a.out)
     return 0 if docs[name]["ok"] else 4

@@ -22,6 +22,13 @@ class TestManifest(unittest.TestCase):
                                               "enabled": None, "intent_filters": 0})
         self.assertEqual(s["application"]["debuggable"], "true")
 
+    def test_permission_without_name_is_null_at_the_end(self):
+        xml = ('<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
+               '<uses-permission android:name="b.P"/><uses-permission/><uses-permission android:name="a.P"/>'
+               '<permission/></manifest>')
+        s = manifest._summary(xmltree.parse(xml)[0])
+        self.assertEqual((s["uses_permissions"], s["permissions_declared"]), (["a.P", "b.P", None], [None]))
+
     def test_summary_without_application_or_sdk(self):
         root, _ = xmltree.parse('<manifest package="a.b"/>')
         s = manifest._summary(root)

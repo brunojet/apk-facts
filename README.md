@@ -26,8 +26,8 @@ entregam. Não há código Java nem leitor de formato binário escrito à mão (
 | `manifest` | árvore completa + leituras diretas (pacote, SDKs, permissões, componentes) | atributo ausente = `null`; nenhum padrão do Android é deduzido |
 | `calls` | chamadas **diretas** a APIs-alvo: quem chama, API chamada, nº de ocorrências | ausência não prova ausência (reflexão, código carregado em execução, nativo) |
 | `classes` | classes do APK: superclasse, interfaces, flags | classes do Android/Java não estão na tabela |
-| `byte_arrays` | arrays de bytes que, lidos como texto, contêm `http://`/`https://` (+ hex) | bytes cifrados não aparecem |
-| `strings` | strings constantes **iguais** ao nome de uma classe-alvo (`a.b.C`, `a/b/C` ou `La/b/C;`), com quem as usa | nome cifrado ou montado por partes não aparece |
+| `byte_arrays` | arrays de bytes que, lidos como texto, contêm `http://`/`https://` (+ hex) | bytes cifrados não aparecem; array acima de 1 MB não é lido (contado em `dex_stats[].byte_arrays_over_limit`) |
+| `strings` | strings constantes **iguais** ao nome de uma classe-alvo (`a.b.C`, `a/b/C` ou `La/b/C;`), com quem as usa; `groups` traz todos os grupos da classe (`group` = o primeiro) | nome cifrado ou montado por partes não aparece |
 | `constants` | campos `static final` com valor constante nas classes dos prefixos de `constant_targets` (ex.: `BuildConfig.VERSION_NAME` de um SDK) | constante que o R8 copiou para o uso e removeu, campo atribuído em `<clinit>` e classe ofuscada não aparecem |
 | `native_libs` | cada ELF: cabeçalho, NEEDED, build-id (readelf JSON), exports JNI, imports | export JNI ausente não prova nada (`RegisterNatives`) |
 | `crosscheck` | referências do apkanalyzer × chamadas da dexlib2 e as divergências | comparação por classe + nome, nível APK |
@@ -140,8 +140,10 @@ inclusive estouro de heap da JVM, vira `ok=false` com `data=null`, e o gate trat
 ### Entrada inválida para tudo antes (preflight)
 Antes de qualquer ferramenta: o APK existe, é arquivo, não é vazio, é zip, respeita os limites contra zip
 bomb e tem `AndroidManifest.xml`; a configuração é JSON e os tipos de `call_targets`, `string_targets`,
-`constant_targets`, `byte_arrays` e `api_level` estão certos; a pasta de saída aceita escrita; o
-`crosscheck` sozinho acha o `calls.json`. Se algo falha, nenhuma ferramenta roda: cada fato pedido sai
+`constant_targets`, `byte_arrays` e `api_level` estão certos; `APK_FACTS_JVM_XMX`, `APK_FACTS_TIMEOUT` e
+`APK_FACTS_MAX_OUTPUT_MB` são válidos; a pasta de saída (e o arquivo de `--out`) aceita escrita; o
+`crosscheck` sozinho acha o `calls.json`, e junto com `calls` tem pasta de saída (lê o `calls.json`
+recém-gerado, nunca um antigo). Se algo falha, nenhuma ferramenta roda: cada fato pedido sai
 com `ok=false` (stage `preflight`), a CLI lista os problemas e sai com código 3.
 
 ## Uso

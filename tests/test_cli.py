@@ -99,6 +99,11 @@ class TestSingleFact(CliCase):
         self.assertEqual(json.loads(out)["error_detail"]["stage"], "preflight")
         self.assertIn("APK nao encontrado", err)
 
+    def test_out_not_writable_exits_3(self):
+        code, out, err = call(["files", self.apk, "--out", self.tmp])  # --out aponta para uma pasta
+        self.assertEqual((code, out), (3, ""))
+        self.assertIn("arquivo de saida e uma pasta", err)
+
     def test_crosscheck_needs_facts_dir(self):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             cli.main(["crosscheck", self.apk])

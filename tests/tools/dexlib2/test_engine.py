@@ -3,7 +3,7 @@ import unittest
 
 from apk_facts.tools.dexlib2.engine import Detector, walk
 
-from .fakes import Obj, site
+from .fakes import JList, Obj, site
 
 
 def _dex(ops):
@@ -83,3 +83,11 @@ class TestDefaultsAndText(unittest.TestCase):
         before = engine.lossy_text()
         self.assertEqual(engine.js(JavaText()), "a?b")
         self.assertEqual(engine.lossy_text(), before + 1)
+
+
+class TestArrayBytes(unittest.TestCase):
+    def test_limit_checked_before_reading(self):
+        from apk_facts.tools.dexlib2.engine import array_bytes
+        ins = Obj(arrayElements=JList([104, -1, 0]))
+        self.assertEqual(array_bytes(ins, 3), b"h\xff\x00")
+        self.assertIsNone(array_bytes(ins, 2))

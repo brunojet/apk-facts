@@ -5,6 +5,7 @@ Datas em UTC no formato ISO (2026-03-11T19:57:39Z). Fingerprints em hexadecimal 
 o mesmo formato do apksigner."""
 import cryptography
 from cryptography import x509
+from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import dsa, ec, ed448, ed25519, rsa
 
@@ -29,8 +30,19 @@ def _first(fields, key):
     return fields.get(key, [None])[0]
 
 
+def _oid_name(oid):
+    """Nome conhecido do OID (ex.: sha256WithRSAEncryption), ou o proprio OID em texto."""
+    name = getattr(oid, "_name", None)
+    return name if name and name != "Unknown OID" else oid.dotted_string
+
+
 def _public_key(cert):
-    key = cert.public_key()
+    try:
+        key = cert.public_key()
+    except UnsupportedAlgorithm:  # ex.: GOST, SM2: so o OID do algoritmo
+        oid = cert.public_key_algorithm_oid
+        return {"algorithm": _oid_name(oid), "size": None,
+                "oid": oid.dotted_string}
     if isinstance(key, rsa.RSAPublicKey):
         return {"algorithm": "RSA", "size": key.key_size}
     if isinstance(key, ec.EllipticCurvePublicKey):
@@ -71,7 +83,7 @@ def describe(pem):
         "version": cert.version.value + 1,  # v1 = 0 no ASN.1
         "not_before": _iso(cert.not_valid_before_utc),
         "not_after": _iso(cert.not_valid_after_utc),
-        "signature_algorithm": getattr(sig_oid, "_name", None) or sig_oid.dotted_string,
+        "signature_algorithm": _oid_name(sig_oid),
         "signature_algorithm_oid": sig_oid.dotted_string,
         "public_key": _public_key(cert),
         "sha256": cert.fingerprint(hashes.SHA256()).hex(),

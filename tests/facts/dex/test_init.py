@@ -1,4 +1,5 @@
 """Testes de facts/dex/__init__.py (extract e assemble)."""
+import hashlib
 import json
 import os
 import tempfile
@@ -40,8 +41,11 @@ class TestExtract(unittest.TestCase):
             cfg = os.path.join(tmp, "cfg.json")
             with open(cfg, "w", encoding="utf-8") as f:
                 f.write("{}")
-            with mock.patch.object(dex.client, "run", return_value=(RAW, tool, res, jars)) as run:
+            used = b'{"api_level": 30}'
+            with mock.patch.object(dex.client, "run", return_value=(RAW, tool, res, jars, used)) as run:
                 datas, tools = dex.extract(Context("a.apk", "00", cfg))
         self.assertEqual(run.call_args.args, (dex.DEXPASS, "a.apk", cfg))
         self.assertEqual(datas["calls"]["count"], 1)
+        # config_sha256 e o da copia que o filho usou, nao o do arquivo (que pode ter mudado)
+        self.assertEqual(datas["calls"]["observed_targets"]["config_sha256"], hashlib.sha256(used).hexdigest())
         self.assertEqual((tools[0]["jars"], tools[0]["peak_rss_mb"]), (["smali-dexlib2-3.0.9.jar"], 200))

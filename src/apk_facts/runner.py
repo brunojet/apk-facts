@@ -37,8 +37,9 @@ def _limits(name):
     return (crosscheck if name == "crosscheck" else SIMPLE[name]).LIMITS
 
 
-def run(apk_path, sections=DEFAULT, config_path=None, facts_dir=None, out_dir=None, on_done=None):
-    """Gera os fatos pedidos. Devolve {nome: documento}. Com out_dir, grava <nome>.json.
+def run(apk_path, sections=DEFAULT, config_path=None, facts_dir=None, out_dir=None, on_done=None, out_file=None):
+    """Gera os fatos pedidos. Devolve {nome: documento}. Com out_dir, grava <nome>.json. out_file: arquivo
+    que o chamador vai gravar (so conferido no preflight, antes de qualquer ferramenta).
 
     Entradas invalidas (preflight) param antes de qualquer ferramenta: cada fato pedido sai com ok=false
     (gravado em out_dir, se der) e PreflightError e levantado com os problemas e esses documentos."""
@@ -47,10 +48,10 @@ def run(apk_path, sections=DEFAULT, config_path=None, facts_dir=None, out_dir=No
         raise ValueError(f"fatos desconhecidos: {unknown} (validos: {', '.join(ALL)})")
     apk_path = os.path.abspath(apk_path)
     config_path = os.path.abspath(config_path or default_config())
-    found = preflight.problems(apk_path, config_path, sections, out_dir, facts_dir)
+    found = preflight.problems(apk_path, config_path, sections, out_dir, facts_dir, out_file)
     if found:
         _refuse(apk_path, sections, out_dir, preflight.PreflightError(found))
-    ctx = Context(apk_path, sha256_file(apk_path), config_path, facts_dir or out_dir)
+    ctx = Context(apk_path, sha256_file(apk_path), config_path, preflight.calls_dir(sections, out_dir, facts_dir))
     docs = {}
 
     def done(name, data, started, tools, exc):

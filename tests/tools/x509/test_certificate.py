@@ -57,3 +57,19 @@ class TestKeyTypes(unittest.TestCase):
             def public_key(self):
                 return object()
         self.assertEqual(certificate._public_key(Cert()), {"algorithm": "object", "size": None})
+
+
+class TestUnsupportedKey(unittest.TestCase):
+    def test_only_the_oid(self):
+        from cryptography.exceptions import UnsupportedAlgorithm
+        from cryptography.x509.oid import ObjectIdentifier
+
+        from apk_facts.tools.x509 import certificate
+
+        class Cert:
+            public_key_algorithm_oid = ObjectIdentifier("1.2.643.7.1.1.1.1")  # GOST R 34.10-2012
+
+            def public_key(self):
+                raise UnsupportedAlgorithm("chave GOST")
+        self.assertEqual(certificate._public_key(Cert()),
+                         {"algorithm": "1.2.643.7.1.1.1.1", "size": None, "oid": "1.2.643.7.1.1.1.1"})

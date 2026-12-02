@@ -14,6 +14,11 @@ LIMITS = ["atributo ausente aparece como null; valores padrao do Android NAO sao
 COMPONENTS = ("activity", "activity-alias", "service", "receiver", "provider")
 
 
+def _names(elements):
+    """android:name de cada elemento, ordenado; elemento sem o atributo entra como null (no fim)."""
+    return sorted((attr(e, "name") for e in elements), key=lambda n: (n is None, n or ""))
+
+
 def _summary(root):
     sdk = root.find("uses-sdk")
     app = root.find("application")
@@ -29,9 +34,8 @@ def _summary(root):
         "version_name": attr(root, "versionName"),
         "min_sdk": attr(sdk, "minSdkVersion"),
         "target_sdk": attr(sdk, "targetSdkVersion"),
-        "uses_permissions": sorted(attr(e, "name") for e in root.iter()
-                                   if e.tag in ("uses-permission", "uses-permission-sdk-23")),
-        "permissions_declared": sorted(attr(e, "name") for e in root.findall("permission")),
+        "uses_permissions": _names(e for e in root.iter() if e.tag in ("uses-permission", "uses-permission-sdk-23")),
+        "permissions_declared": _names(root.findall("permission")),
         "application": {k: attr(app, k) for k in ("debuggable", "allowBackup", "usesCleartextTraffic",
                                                    "networkSecurityConfig", "sharedUserId", "testOnly", "name")}
         if app is not None else None,

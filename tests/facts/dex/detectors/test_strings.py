@@ -16,7 +16,16 @@ class TestStrings(unittest.TestCase):
         f = string_forms(CFG)
         self.assertEqual(set(f), {"dalvik.system.DexClassLoader", "dalvik/system/DexClassLoader",
                                   "Ldalvik/system/DexClassLoader;"})
-        self.assertEqual(f["dalvik/system/DexClassLoader"], ("dcl", "dalvik.system.DexClassLoader"))
+        self.assertEqual(f["dalvik/system/DexClassLoader"], [("dcl", "dalvik.system.DexClassLoader")])
+
+    def test_same_class_in_two_groups_keeps_both(self):
+        cfg = {"string_targets": {"dcl": ["a.B"], "loaders": ["a.B", "a.B"]}}
+        self.assertEqual(string_forms(cfg)["La/B;"], [("dcl", "a.B"), ("loaders", "a.B")])
+        s = Strings(cfg, jv())
+        s.index("classes.dex", dex_with(strings=["a.B"]))
+        s.on_instruction(site(), _const("a.B"))
+        e = s.result()["strings"][0]
+        self.assertEqual((e["group"], e["groups"]), ("dcl", ["dcl", "loaders"]))
 
     def test_index_and_instruction(self):
         d = Strings(CFG, jv())

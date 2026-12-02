@@ -15,6 +15,8 @@ import shutil
 import subprocess
 from dataclasses import dataclass, field
 
+from .. import process
+
 EXE = ".exe" if os.name == "nt" else ""
 APKANALYZER_MAIN = "com.android.tools.apk.analyzer.ApkAnalyzerCli"
 
@@ -39,7 +41,9 @@ def jvm_xmx():
 
 
 def _vkey(name):
-    return [int(x) if x.isdigit() else x for x in re.split(r"[.\-]", name)]
+    """'35.0.0' -> [(1, 35), (1, 0), (1, 0)]; parte nao numerica vira (0, texto): nomes mistos
+    (ex.: 35.0.0 e android-4.4W) continuam comparaveis, e nome que comeca com texto fica abaixo das versoes."""
+    return [(1, int(x)) if x.isdigit() else (0, x) for x in re.split(r"[.\-]", name)]
 
 
 def _highest(paths):
@@ -249,7 +253,10 @@ def doctor():
                      ("apkanalyzer", lambda: apkanalyzer().version),
                      ("llvm-readelf", lambda: llvm_readelf().version),
                      ("llvm-nm", lambda: llvm_nm().version),
-                     ("dexlib2", lambda: "dexlib2 " + dexlib2_version())):
+                     ("dexlib2", lambda: "dexlib2 " + dexlib2_version()),
+                     ("jvm_xmx", jvm_xmx),
+                     ("timeout", lambda: f"{process.default_timeout()}s"),
+                     ("max_output", lambda: f"{process.default_max_output() // (1024 * 1024)} MB")):
         try:
             out[name] = {"ok": True, "info": fn()}
         except Exception as e:  # doctor relata, nao decide
@@ -262,5 +269,4 @@ def doctor():
     jv = out["java"]["ok"] and java_version()
     if jv and jv < 17:
         out["apkanalyzer"] = {"ok": False, "info": f"exige Java 17+ (encontrado {jv})"}
-    out["jvm_xmx"] = {"ok": True, "info": jvm_xmx()}
     return out

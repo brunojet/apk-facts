@@ -7,6 +7,8 @@ import os
 import tempfile
 
 from .facts.dex.targets import config_problems
+from .tools import process
+from .tools.android import locate
 from .tools.apkzip import apk_problems
 
 
@@ -46,13 +48,46 @@ def _writable_dir(path, what):
     return []
 
 
-def problems(apk_path, config_path, sections, out_dir=None, facts_dir=None):
-    """-> lista de problemas (vazia = pode rodar)."""
-    found = apk_problems(apk_path) + _config(config_path)
+def _settings():
+    """Variaveis de ambiente da execucao (heap da JVM, timeout, limite de saida)."""
+    found = []
+    for read in (locate.jvm_xmx, process.default_timeout, process.default_max_output):
+        try:
+            read()
+        except ValueError as e:
+            found.append(str(e))
+    return found
+
+
+def _out_file(path):
+    if os.path.isdir(path):
+        return [f"arquivo de saida e uma pasta: {path}"]
+    return _writable_dir(os.path.dirname(os.path.abspath(path)), "pasta do arquivo de saida")
+
+
+def calls_dir(sections, out_dir=None, facts_dir=None):
+    """Pasta de onde o crosscheck le o calls.json: a de saida quando calls roda junto (o recem-gerado),
+    senao facts_dir (ou out_dir)."""
+    return out_dir if "calls" in sections else (facts_dir or out_dir)
+
+
+def _crosscheck(sections, out_dir, facts_dir):
+    if "crosscheck" not in sections:
+        return []
+    if "calls" in sections:
+        return [] if out_dir else ["crosscheck junto com calls precisa de pasta de saida (out_dir) para o calls.json"]
+    folder = calls_dir(sections, out_dir, facts_dir)
+    calls = os.path.join(folder or "", "calls.json")
+    if folder and os.path.isfile(calls):
+        return []
+    return [f"crosscheck precisa do calls.json do mesmo APK (nao achei {calls})"]
+
+
+def problems(apk_path, config_path, sections, out_dir=None, facts_dir=None, out_file=None):
+    """-> lista de problemas (vazia = pode rodar). out_file: arquivo que o chamador vai gravar."""
+    found = apk_problems(apk_path) + _config(config_path) + _settings()
     if out_dir:
         found += _writable_dir(out_dir, "pasta de saida")
-    if "crosscheck" in sections and "calls" not in sections:
-        calls = os.path.join(facts_dir or out_dir or "", "calls.json")
-        if not (facts_dir or out_dir) or not os.path.isfile(calls):
-            found.append(f"crosscheck precisa do calls.json do mesmo APK (nao achei {calls or 'calls.json'})")
-    return found
+    if out_file:
+        found += _out_file(out_file)
+    return found + _crosscheck(sections, out_dir, facts_dir)

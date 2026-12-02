@@ -11,5 +11,7 @@ if __name__ == "__main__":
     a = ap.parse_args()
     if a.apk == "falha.apk":
         sys.exit("filho falhou")
+    with open(a.config, encoding="utf-8") as f:
+        config_bytes = f.read()
     with open(a.out, "w", encoding="utf-8") as f:
-        json.dump(vars(a), f)
+        json.dump(dict(vars(a), config_bytes=config_bytes), f)

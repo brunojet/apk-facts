@@ -64,8 +64,28 @@ class TestPreflightEdges(TestPreflight):
             found = preflight.problems(self.apk, self.cfg, ["files"], out_dir=os.path.join(self.tmp.name, "novo"))
         self.assertRegex(found[0], "sem permissao de escrita.*Acesso negado")
 
-    def test_crosscheck_with_calls_in_same_run_needs_nothing(self):
-        self.assertEqual(preflight.problems(self.apk, self.cfg, ["calls", "crosscheck"]), [])
+    def test_crosscheck_with_calls_needs_out_dir(self):
+        found = preflight.problems(self.apk, self.cfg, ["calls", "crosscheck"])
+        self.assertRegex(found[0], "precisa de pasta de saida")
+        self.assertEqual(preflight.problems(self.apk, self.cfg, ["calls", "crosscheck"], out_dir=self.tmp.name), [])
+
+    def test_calls_dir_prefers_fresh_calls(self):
+        self.assertEqual(preflight.calls_dir(["calls", "crosscheck"], "saida", "antigos"), "saida")
+        self.assertEqual(preflight.calls_dir(["crosscheck"], "saida", "antigos"), "antigos")
+        self.assertEqual(preflight.calls_dir(["crosscheck"], "saida"), "saida")
+
+    def test_invalid_settings(self):
+        with mock.patch.dict(os.environ, {"APK_FACTS_TIMEOUT": "5m", "APK_FACTS_JVM_XMX": "muito"}):
+            found = preflight.problems(self.apk, self.cfg, ["files"])
+        self.assertEqual(len(found), 2)
+        self.assertRegex(found[0], "APK_FACTS_JVM_XMX")
+        self.assertRegex(found[1], "APK_FACTS_TIMEOUT invalido: '5m'")
+
+    def test_out_file(self):
+        found = preflight.problems(self.apk, self.cfg, ["files"], out_file=self.tmp.name)
+        self.assertRegex(found[0], "e uma pasta")
+        ok = os.path.join(self.tmp.name, "novo", "files.json")
+        self.assertEqual(preflight.problems(self.apk, self.cfg, ["files"], out_file=ok), [])
 
     def test_crosscheck_finds_calls_json_in_facts_dir(self):
         facts = os.path.join(self.tmp.name, "fatos")

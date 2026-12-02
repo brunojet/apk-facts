@@ -6,6 +6,6 @@
   _windows.py  Windows: Job Object (mata a arvore), pico de memoria pelo working set
 """
 from .child import ChildProcess
-from .execute import DEFAULT_MAX_OUTPUT, DEFAULT_TIMEOUT, Result, ToolError, run
+from .execute import Result, ToolError, default_max_output, default_timeout, run
 
-__all__ = ["ChildProcess", "DEFAULT_MAX_OUTPUT", "DEFAULT_TIMEOUT", "Result", "ToolError", "run"]
+__all__ = ["ChildProcess", "Result", "ToolError", "default_max_output", "default_timeout", "run"]

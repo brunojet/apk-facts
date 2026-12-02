@@ -32,4 +32,6 @@ class TestByteArrays(unittest.TestCase):
         d.on_instruction(site(), _payload(list(b"sem url aqui")))
         with mock.patch.object(byte_arrays, "MAX_ARRAY_BYTES", 4):
             d.on_instruction(site(), _payload(list(b"http://a.b")))  # acima do limite de tamanho
+        self.assertEqual((d.dex_stats("classes.dex"), d.dex_stats("classes2.dex")),
+                         ({"byte_arrays_over_limit": 1}, {"byte_arrays_over_limit": 0}))
         self.assertEqual(d.result()["byte_arrays"], [])

@@ -12,7 +12,7 @@ from .. import process
 
 @dataclass
 class ReadElf:
-    elf: object       # dict do JSON (com NeededLibraries), ou None se a saida nao for JSON valido
+    elf: object       # dict do JSON (com NeededLibraries), ou None se a saida nao for o JSON esperado
     exit_code: int    # o maior entre as duas chamadas
     stderr: object    # ultimos 500 caracteres, ou None
     runs: list        # process.Result de cada chamada
@@ -39,13 +39,20 @@ def needed_libs(text):
     return out
 
 
+def _first_object(text):
+    """JSON do readelf ([{...}] por arquivo) -> o primeiro objeto, ou None se a saida nao tiver esse formato."""
+    try:
+        doc = json.loads(text) if text.strip() else None
+    except json.JSONDecodeError:
+        return None
+    first = doc[0] if isinstance(doc, list) and doc else doc
+    return first if isinstance(first, dict) else None
+
+
 def readelf(tool, path):
     r = process.run(tool, ["--elf-output-style=JSON", "--file-header", "--notes", path], check=False)
     rn = process.run(tool, ["--needed-libs", path], check=False)
-    try:
-        elf = json.loads(r.stdout)[0] if r.stdout.strip() else None
-    except json.JSONDecodeError:
-        elf = None
+    elf = _first_object(r.stdout)
     if elf is not None:
         elf["NeededLibraries"] = needed_libs(rn.stdout)
     return ReadElf(elf, max(r.returncode, rn.returncode), (r.stderr + rn.stderr).strip()[-500:] or None, [r, rn])

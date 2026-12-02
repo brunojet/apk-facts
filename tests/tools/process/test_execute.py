@@ -1,5 +1,7 @@
+import os
 import sys
 import unittest
+from unittest import mock
 
 from apk_facts.tools import process
 from apk_facts.tools.android.locate import Tool
@@ -61,3 +63,12 @@ class TestTail(unittest.TestCase):
 
     def test_last_line(self):
         self.assertEqual(execute.last_line("Traceback\n  ...\nValueError: ruim\n\n"), "ValueError: ruim")
+
+
+class TestSettings(unittest.TestCase):
+    def test_defaults_and_env(self):
+        with mock.patch.dict(os.environ, {"APK_FACTS_TIMEOUT": "60", "APK_FACTS_MAX_OUTPUT_MB": "2"}):
+            self.assertEqual((process.default_timeout(), process.default_max_output()), (60, 2 * 1024 * 1024))
+        with mock.patch.dict(os.environ, {"APK_FACTS_TIMEOUT": "5m"}):
+            with self.assertRaisesRegex(ValueError, "APK_FACTS_TIMEOUT invalido"):
+                process.run(py("pass"), [])

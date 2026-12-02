@@ -11,9 +11,25 @@ from dataclasses import dataclass
 
 from .child import ChildProcess
 
-DEFAULT_TIMEOUT = int(os.environ.get("APK_FACTS_TIMEOUT", "300"))
-DEFAULT_MAX_OUTPUT = int(os.environ.get("APK_FACTS_MAX_OUTPUT_MB", "256")) * 1024 * 1024
 _TICK = 0.2
+
+
+def _env_int(name, default):
+    """Inteiro > 0 da variavel de ambiente (lido a cada chamada); valor invalido -> ValueError com o nome."""
+    v = os.environ.get(name, str(default)).strip()
+    if not v.isdigit() or int(v) < 1:
+        raise ValueError(f"{name} invalido: {v!r} (esperado inteiro > 0)")
+    return int(v)
+
+
+def default_timeout():
+    """Segundos ate matar a ferramenta: APK_FACTS_TIMEOUT (padrao 300)."""
+    return _env_int("APK_FACTS_TIMEOUT", 300)
+
+
+def default_max_output():
+    """Bytes de stdout ate matar a ferramenta: APK_FACTS_MAX_OUTPUT_MB (padrao 256)."""
+    return _env_int("APK_FACTS_MAX_OUTPUT_MB", 256) * 1024 * 1024
 
 
 TAIL_CHARS = 4000  # quanto do fim de stdout/stderr vai para o relatorio quando a ferramenta falha
@@ -74,9 +90,12 @@ def _env(tool):
     return env
 
 
-def run(tool, args, timeout=DEFAULT_TIMEOUT, max_output=DEFAULT_MAX_OUTPUT, check=True):
+def run(tool, args, timeout=None, max_output=None, check=True):
     """Roda a ferramenta e devolve Result. stdout e stderr vao para arquivos temporarios; o limite de
-    saida e o tempo sao vigiados durante a execucao, e estourar qualquer um mata a arvore inteira."""
+    saida e o tempo sao vigiados durante a execucao, e estourar qualquer um mata a arvore inteira.
+    Sem timeout/max_output: default_timeout() / default_max_output()."""
+    timeout = default_timeout() if timeout is None else timeout
+    max_output = default_max_output() if max_output is None else max_output
     started = time.time()
     with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
         with ChildProcess(tool.argv + list(args), env=_env(tool), stdout=out, stderr=err) as child:

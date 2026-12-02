@@ -5,12 +5,20 @@ from ..targets import java_name
 
 
 def string_forms(cfg):
-    """{texto: (grupo, classe)} com as 3 grafias exatas de cada classe-alvo: a.b.C, a/b/C, La/b/C;"""
+    """{texto: [(grupo, classe), ...]} com as 3 grafias exatas de cada classe-alvo: a.b.C, a/b/C, La/b/C;
+    A mesma classe em varios grupos fica com todos eles, na ordem da configuracao."""
     out = {}
     for group, names in cfg.get("string_targets", {}).items():
         for name in names:
-            out.update(dict.fromkeys(_spellings(name), (group, name)))
+            _add_spellings(out, group, name)
     return out
+
+
+def _add_spellings(out, group, name):
+    for text in _spellings(name):
+        targets = out.setdefault(text, [])
+        if (group, name) not in targets:
+            targets.append((group, name))
 
 
 def _spellings(name):
@@ -43,10 +51,12 @@ class Strings(Detector):
         key = (site.dex, site.class_desc, site.method_name, site.method_proto, v)
         e = self.strings.get(key)
         if e is None:
-            group, cls_name = self.wanted[v]
+            targets = self.wanted[v]
+            group, cls_name = targets[0]
             e = self.strings[key] = {"dex": site.dex, "class": java_name(site.class_desc),
                                      "method": site.method_name, "proto": site.method_proto, "value": v,
-                                     "target_class": cls_name, "group": group, "count": 0}
+                                     "target_class": cls_name, "group": group,
+                                     "groups": sorted({g for g, _ in targets}), "count": 0}
         e["count"] += 1
 
     def dex_stats(self, dex):
