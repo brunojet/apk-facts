@@ -28,11 +28,8 @@ def _valid_code_point(cp):
 
 
 def _fix_ref(match, counter):
-    ref = match.group(1)
-    try:
-        cp = int(ref[1:], 16) if ref[0] in "xX" else int(ref)
-    except ValueError:
-        cp = -1
+    ref = match.group(1)  # a regex garante digitos validos: int() nao falha
+    cp = int(ref[1:], 16) if ref[0] == "x" else int(ref)
     if _valid_code_point(cp):
         return match.group(0)
     counter[0] += 1

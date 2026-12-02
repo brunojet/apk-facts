@@ -5,6 +5,7 @@ import unittest
 import zipfile
 
 from apk_facts import preflight, runner
+from unittest import mock
 
 
 class TestPreflight(unittest.TestCase):
@@ -50,3 +51,24 @@ class TestPreflight(unittest.TestCase):
         self.assertEqual(doc["error_detail"]["stage"], "preflight")
         self.assertRegex(doc["error_detail"]["problems"][0], "nao encontrado")
         self.assertIsNone(doc["apk"]["sha256"])
+
+
+class TestPreflightEdges(TestPreflight):
+    def test_config_not_utf8(self):
+        with open(self.cfg, "wb") as f:
+            f.write(b"\xff\xfe{")
+        self.assertRegex(preflight.problems(self.apk, self.cfg, ["files"])[0], "configuracao ilegivel")
+
+    def test_out_dir_without_permission(self):
+        with mock.patch.object(preflight.os, "makedirs", side_effect=PermissionError(13, "Acesso negado")):
+            found = preflight.problems(self.apk, self.cfg, ["files"], out_dir=os.path.join(self.tmp.name, "novo"))
+        self.assertRegex(found[0], "sem permissao de escrita.*Acesso negado")
+
+    def test_crosscheck_with_calls_in_same_run_needs_nothing(self):
+        self.assertEqual(preflight.problems(self.apk, self.cfg, ["calls", "crosscheck"]), [])
+
+    def test_crosscheck_finds_calls_json_in_facts_dir(self):
+        facts = os.path.join(self.tmp.name, "fatos")
+        os.makedirs(facts)
+        open(os.path.join(facts, "calls.json"), "w").close()
+        self.assertEqual(preflight.problems(self.apk, self.cfg, ["crosscheck"], facts_dir=facts), [])

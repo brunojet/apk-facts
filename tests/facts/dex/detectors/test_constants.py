@@ -18,6 +18,7 @@ class TestConstants(unittest.TestCase):
         self.assertEqual(v(0x17, "4.3.23"), "4.3.23")
         self.assertEqual(v(0x04, 244), 244)
         self.assertIs(v(0x1F, True), True)
+        self.assertEqual(v(0x03, "A"), "A")  # char
         self.assertEqual(v(0x10, float("nan")), "nan")
         self.assertIsNone(v(0x1E, None))  # null
         self.assertIsNone(v(0x18, "La/B;"))  # tipo

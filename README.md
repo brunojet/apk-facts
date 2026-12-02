@@ -212,7 +212,10 @@ python -m coverage run -m unittest discover -s tests -t .
 python -m coverage combine && python -m coverage report
 ```
 `_posix.py` só roda no Linux e `_windows.py` só no Windows: para o total real, rode nos dois e junte os
-arquivos `.coverage.*` com `coverage combine`. As ferramentas do SDK são trocadas nos testes unitários por
+arquivos `.coverage.*` com `coverage combine`. Só no Windows o relatório fica em 99%: faltam apenas
+`_posix.py` e o import dele em `child.py`. Os caminhos de erro da API do Windows são testados com o kernel32
+simulado (`tests/tools/process/test_windows.py`). O bloco `if __name__ == "__main__":` fica fora da medição.
+As ferramentas do SDK são trocadas nos testes unitários por
 `tests/fake_tool.py` (processo de verdade com saída pronta) e o APK por `tests/fake_apk.py` (zip criado na hora).
 
 Travas automáticas (rodam junto com os testes, só com a biblioteca padrão):

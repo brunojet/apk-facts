@@ -57,3 +57,29 @@ class TestEngine(unittest.TestCase):
         self.assertEqual((s.method_name, s.method_name), ("go", "go"))
         self.assertEqual(calls, ["name"])  # lido uma vez so
         self.assertEqual(s.method_proto, "(ILjava/lang/String;)V")
+
+
+class JavaText:
+    """Texto Java com surrogate solto: str() falha como no JPype; toString().getBytes() devolve os bytes."""
+
+    def __str__(self):
+        raise UnicodeDecodeError("utf-8", b"\xed", 0, 1, "surrogate")
+
+    def toString(self):
+        return self
+
+    def getBytes(self, charset):
+        return b"a?b"
+
+
+class TestDefaultsAndText(unittest.TestCase):
+    def test_detector_defaults_do_nothing(self):
+        d = Detector()
+        self.assertIsNone(d.on_instruction(None, None))
+        self.assertEqual((d.dex_stats("x"), d.result(), d.index("x", None)), ({}, {}, False))
+
+    def test_lossy_text_is_counted(self):
+        from apk_facts.tools.dexlib2 import engine
+        before = engine.lossy_text()
+        self.assertEqual(engine.js(JavaText()), "a?b")
+        self.assertEqual(engine.lossy_text(), before + 1)

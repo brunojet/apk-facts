@@ -59,3 +59,9 @@ class TestVerify(unittest.TestCase):
         v = apksigner.verify(tool, "a.apk")
         self.assertEqual((v.parsed["verifies"], v.exit_code, v.certificates_pem), (False, 1, None))
         self.assertEqual(v.parsed["errors"], ["ERROR: ruim"])
+
+
+class TestOtherLines(unittest.TestCase):
+    def test_unknown_key_value_goes_to_other(self):
+        d = apksigner.parse("Verifies\nAlguma coisa nova: 42\n-----BEGIN: x\n")
+        self.assertEqual(d["other"], {"Alguma coisa nova": "42"})

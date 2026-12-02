@@ -60,3 +60,11 @@ class TestCalls(unittest.TestCase):
         self.assertEqual(e["targets"], [{"group": "webview", "match": "subclass_of_target",
                                          "target_class": "android.webkit.WebView",
                                          "superclass_chain": ["a.MinhaWebView", "android.webkit.WebView"]}])
+
+
+class TestTarget(unittest.TestCase):
+    def test_with_and_without_chain(self):
+        from apk_facts.facts.dex.detectors.calls import _target
+        self.assertEqual(_target(("g", "class", "La/B;")), {"group": "g", "match": "class", "target_class": "a.B"})
+        self.assertEqual(_target(("g", "subclass_of_target", "La/B;", ["x.Y", "a.B"]))["superclass_chain"],
+                         ["x.Y", "a.B"])

@@ -26,3 +26,9 @@ class TestCalls(unittest.TestCase):
         self.assertEqual(apkanalyzer.manifest_print(tool, "a.apk").stdout, "<manifest package='a'/>")
         methods, classes, res = apkanalyzer.dex_packages(tool, "a.apk")
         self.assertEqual((methods, classes, res.returncode), ({("a.B", "run")}, {"a.B"}, 0))
+
+
+class TestReferencesEdges(unittest.TestCase):
+    def test_short_and_defined_lines_are_ignored(self):
+        text = "P d 1 2 a\nC d\t1\t1\ta.Def\nC r\t0\t0\ta.B[]\nM r\t1\t1\tsem_parenteses\n"
+        self.assertEqual(apkanalyzer.references(text), (set(), set()))

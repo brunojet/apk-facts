@@ -1,6 +1,8 @@
 import hashlib
 import unittest
+from unittest import mock
 
+from apk_facts.facts.dex.detectors import byte_arrays
 from apk_facts.facts.dex.detectors.byte_arrays import ByteArrays
 
 from ..fakes import JList, Obj, jv, site
@@ -28,4 +30,6 @@ class TestByteArrays(unittest.TestCase):
         d = ByteArrays({}, jv())
         d.on_instruction(site(), _payload(list(b"http://a.b"), width=2))  # elemento de 2 bytes
         d.on_instruction(site(), _payload(list(b"sem url aqui")))
+        with mock.patch.object(byte_arrays, "MAX_ARRAY_BYTES", 4):
+            d.on_instruction(site(), _payload(list(b"http://a.b")))  # acima do limite de tamanho
         self.assertEqual(d.result()["byte_arrays"], [])

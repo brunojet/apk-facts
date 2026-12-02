@@ -42,3 +42,9 @@ class TestSafe(unittest.TestCase):
         parse("<a>" * 64 + "</a>" * 64)
         with self.assertRaisesRegex(XmlError, "acima de 64"):
             parse("<a>" * 65 + "</a>" * 65)
+
+
+class TestBadReference(unittest.TestCase):
+    def test_reference_too_big_is_replaced(self):
+        root, report = parse("<a>x&#99999999999;y</a>")
+        self.assertEqual((root.text, report["invalid_chars_replaced"]), ("x\ufffdy", 1))

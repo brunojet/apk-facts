@@ -49,3 +49,5 @@ source = ["src/apk_facts", "*/src/apk_facts", "*\\src\\apk_facts"]
 fail_under = 90
 show_missing = true
 skip_covered = true
+# ponto de entrada do modulo (python -m): coberto pelos testes que chamam main() direto
+exclude_also = ["if __name__ == .__main__.:"]

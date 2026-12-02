@@ -37,3 +37,23 @@ class TestDescribe(unittest.TestCase):
     def test_invalid_pem(self):
         with self.assertRaises(ValueError):
             x509.describe("-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n")
+
+
+class TestKeyTypes(unittest.TestCase):
+    def test_dsa_ed25519_ed448(self):
+        from cryptography.hazmat.primitives.asymmetric import dsa, ed448, ed25519
+        dsa_key = dsa.generate_private_key(key_size=2048)
+        pem, _ = make("A", key=dsa_key)
+        self.assertEqual(x509.describe(pem)["public_key"], {"algorithm": "DSA", "size": 2048})
+        for key, want in ((ed25519.Ed25519PrivateKey.generate(), {"algorithm": "Ed25519", "size": 256}),
+                          (ed448.Ed448PrivateKey.generate(), {"algorithm": "Ed448", "size": 456})):
+            pem, _ = make("A", key=key, hash_alg=None)
+            self.assertEqual(x509.describe(pem)["public_key"], want)
+
+    def test_unknown_key_type(self):
+        from apk_facts.tools.x509 import certificate
+
+        class Cert:
+            def public_key(self):
+                return object()
+        self.assertEqual(certificate._public_key(Cert()), {"algorithm": "object", "size": None})

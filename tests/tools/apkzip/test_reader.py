@@ -50,7 +50,8 @@ class TestEntries(unittest.TestCase):
             self.assertEqual(elf.digest(head=4), (hashlib.sha256(b"\x7fELF" + b"\0" * 100).hexdigest(), b"\x7fELF"))
             with slip.extracted() as path:
                 self.assertEqual(os.path.basename(path), "entry.bin")  # o nome da entrada nunca vira caminho
-                self.assertEqual(open(path, "rb").read(), b"zip slip")
+                with open(path, "rb") as f:
+                    self.assertEqual(f.read(), b"zip slip")
                 tmpdir = os.path.dirname(path)
             self.assertFalse(os.path.exists(path))
         self.assertFalse(os.path.exists(tmpdir))  # pasta temporaria apagada ao fechar
@@ -60,3 +61,29 @@ class TestEntries(unittest.TestCase):
             with self.assertRaises(apkzip.ZipLimitError):
                 with apkzip.open_apk(self.apk):
                     pass
+
+
+class TestReaderEdges(unittest.TestCase):
+    def test_uncompressed_total_limit(self):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("a", b"x" * 10)
+        with mock.patch.object(reader, "MAX_UNCOMPRESSED", 5), zipfile.ZipFile(buf) as z:
+            with self.assertRaisesRegex(reader.ZipLimitError, "descompactado"):
+                apkzip.check_limits(z)
+
+    def test_digest_reads_in_chunks_and_keeps_first_head(self):
+        import hashlib
+        import os
+        import tempfile
+        data = b"\x7fELF" + b"y" * 20
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "a.apk")
+            with zipfile.ZipFile(path, "w") as z:
+                z.writestr("lib.so", data)
+            with mock.patch.object(reader, "CHUNK", 8), apkzip.open_apk(path) as apk:
+                sha, head = apk.entries[0].digest(head=4)
+                self.assertEqual(apk.tmpdir(), apk.tmpdir())  # a pasta temporaria e criada uma vez so
+                with apk.entries[0].extracted() as extracted:
+                    os.remove(extracted)  # quem usou ja apagou: a saida nao deve falhar
+        self.assertEqual((sha, head), (hashlib.sha256(data).hexdigest(), b"\x7fELF"))

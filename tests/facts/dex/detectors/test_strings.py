@@ -30,3 +30,14 @@ class TestStrings(unittest.TestCase):
                          ("a.Loader", "carregar", "dalvik/system/DexClassLoader", "dalvik.system.DexClassLoader",
                           "dcl", 1))
         self.assertEqual(d.dex_stats("classes.dex"), {"target_strings_in_table": 1})
+
+
+class TestRepeated(unittest.TestCase):
+    def test_same_string_twice_in_method_counts_two(self):
+        s = Strings({"string_targets": {"g": ["a.B"]}}, jv())
+        s.index("classes.dex", dex_with(strings=["a.B"]))
+        ins = Obj(reference=Obj(string="a.B"))
+        here = site()
+        s.on_instruction(here, ins)
+        s.on_instruction(here, ins)
+        self.assertEqual(s.result()["strings"][0]["count"], 2)

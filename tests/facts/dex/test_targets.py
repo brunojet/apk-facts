@@ -40,3 +40,9 @@ class TestConfigProblems(unittest.TestCase):
     def test_not_object_and_missing_calls(self):
         self.assertEqual(config_problems([]), ["configuracao deve ser um objeto JSON"])
         self.assertRegex(config_problems({})[0], "call_targets e obrigatorio")
+
+
+class TestCallGroup(unittest.TestCase):
+    def test_group_must_be_object_and_prefixes_list(self):
+        bad = config_problems({"call_targets": {"a": [], "b": {"class_prefixes": "x."}}})
+        self.assertEqual(bad, ["call_targets.a deve ser objeto", "call_targets.b.class_prefixes deve ser lista de textos"])

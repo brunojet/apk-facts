@@ -245,3 +245,29 @@ class TestDoctor(LocateCase):
             return real_import(name, *a, **kw)
         with mock.patch("builtins.__import__", side_effect=no_jpype):
             self.assertEqual(locate.doctor()["jpype"], {"ok": False, "info": "sem jpype"})
+
+
+class TestFallbacks(LocateCase):
+    def test_build_tools_highest_without_version(self):
+        for v in ("34.0.0", "35.0.0"):
+            os.makedirs(os.path.join(self.root, "build-tools", v))
+        self.env(ANDROID_HOME=self.root)
+        self.assertTrue(locate.build_tools_dir().endswith("35.0.0"))
+
+    def test_build_tools_without_jar_falls_back_to_path(self):
+        os.makedirs(os.path.join(self.root, "build-tools", "35.0.0"))
+        self.env(ANDROID_HOME=self.root)
+        self.which.return_value = "/usr/bin/apksigner"
+        self.assertEqual(locate.apksigner().argv, ["/usr/bin/apksigner"])
+
+    def test_ndk_without_llvm_falls_back_to_path(self):
+        os.makedirs(os.path.join(self.root, "ndk"))
+        self.env(ANDROID_NDK_HOME=os.path.join(self.root, "ndk"))
+        self.which.return_value = "/usr/bin/llvm-nm"
+        self.assertEqual(locate.llvm_nm().argv, ["/usr/bin/llvm-nm"])
+
+    def test_build_tools_version_chosen_by_env(self):
+        for v in ("34.0.0", "35.0.0"):
+            os.makedirs(os.path.join(self.root, "build-tools", v))
+        self.env(ANDROID_HOME=self.root, ANDROID_BUILD_TOOLS_VERSION="34.0.0")
+        self.assertTrue(locate.build_tools_dir().endswith("34.0.0"))

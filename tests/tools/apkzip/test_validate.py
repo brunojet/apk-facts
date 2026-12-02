@@ -47,3 +47,13 @@ class TestApkProblems(unittest.TestCase):
         p = self.zip_with("AndroidManifest.xml", "a", "b", "c")
         with mock.patch.object(reader, "MAX_ENTRIES", 2):
             self.assertRegex(validate.apk_problems(p)[0], "limites")
+
+
+class TestUnreadable(unittest.TestCase):
+    def test_os_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "a.apk")
+            with open(path, "wb") as f:
+                f.write(b"PK")
+            with mock.patch.object(validate.zipfile, "ZipFile", side_effect=PermissionError("sem acesso")):
+                self.assertRegex(validate.apk_problems(path)[0], "ilegivel: sem acesso")
