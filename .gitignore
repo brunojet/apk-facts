@@ -9,3 +9,6 @@ dist/
 fatos/
 expectations.json
 targets.*.json
+
+# configuracao local do Claude Code (permissoes e caminhos da maquina)
+.claude/

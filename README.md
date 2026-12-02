@@ -2,7 +2,8 @@
 
 Extrai **fatos** de um APK em JSON, um arquivo por fato, **sem decisão**. As decisões ficam nos gates.
 O projeto é Python: ele só chama ferramentas oficiais (ou a melhor disponível) e grava o que elas
-entregam. Não há código Java nem leitor de formato binário escrito à mão.
+entregam. Não há código Java nem leitor de formato binário escrito à mão (certificado X.509: lib
+`cryptography`).
 
 ## Ferramentas
 
@@ -10,8 +11,9 @@ entregam. Não há código Java nem leitor de formato binário escrito à mão.
 |---|---|---|---|
 | `apkanalyzer` | SDK cmdline-tools | `manifest` | `manifest print` → XML → JSON (`xml.etree`) |
 | `apksigner` | SDK build-tools | `signature` | `verify -v --print-certs` (+ `--print-certs-pem` se a versão tiver) |
-| `dexlib2` | smali 3.x (Google), vem no cmdline-tools | `calls`, `classes`, `byte_arrays`, `strings` | API chamada do Python via **JPype**, num processo filho |
+| `dexlib2` | smali 3.x (Google), vem no cmdline-tools | `calls`, `classes`, `byte_arrays`, `strings`, `constants` | API chamada do Python via **JPype**, num processo filho |
 | `llvm-readelf` / `llvm-nm` | NDK | `native_libs` | `--elf-output-style=JSON`; `nm -D --format=posix` |
+| `cryptography` | lib Python (PyPA) | `signature` | descreve cada certificado PEM que o apksigner entrega |
 | `zipfile` / `hashlib` | Python stdlib | `files` | lista, tamanhos, sha256, magic |
 | `apkanalyzer` | SDK cmdline-tools | `crosscheck` (opcional) | `dex packages` comparado com `calls` |
 
@@ -20,12 +22,13 @@ entregam. Não há código Java nem leitor de formato binário escrito à mão.
 | Fato | Conteúdo | O que **não** prova (campo `limits`) |
 |---|---|---|
 | `files` | cada entrada do APK: nome, tamanhos, compressão, sha256, 4 primeiros bytes (magic) | — |
-| `signature` | verifica?, esquemas v1/v2/v3/v3.1/v4, signatários, digests e chave; saída bruta | — |
+| `signature` | verifica?, esquemas v1/v2/v3/v3.1/v4, signatários, digests e chave; `certificates`: titular/CN, emissor, autoassinado, série, validade (`not_before`/`not_after`, UTC), algoritmo de assinatura, chave, sha256/sha1; saída bruta | validade não é comparada com a data de hoje (decisão do gate) |
 | `manifest` | árvore completa + leituras diretas (pacote, SDKs, permissões, componentes) | atributo ausente = `null`; nenhum padrão do Android é deduzido |
 | `calls` | chamadas **diretas** a APIs-alvo: quem chama, API chamada, nº de ocorrências | ausência não prova ausência (reflexão, código carregado em execução, nativo) |
 | `classes` | classes do APK: superclasse, interfaces, flags | classes do Android/Java não estão na tabela |
 | `byte_arrays` | arrays de bytes que, lidos como texto, contêm `http://`/`https://` (+ hex) | bytes cifrados não aparecem |
 | `strings` | strings constantes **iguais** ao nome de uma classe-alvo (`a.b.C`, `a/b/C` ou `La/b/C;`), com quem as usa | nome cifrado ou montado por partes não aparece |
+| `constants` | campos `static final` com valor constante nas classes dos prefixos de `constant_targets` (ex.: `BuildConfig.VERSION_NAME` de um SDK) | constante que o R8 copiou para o uso e removeu, campo atribuído em `<clinit>` e classe ofuscada não aparecem |
 | `native_libs` | cada ELF: cabeçalho, NEEDED, build-id (readelf JSON), exports JNI, imports | export JNI ausente não prova nada (`RegisterNatives`) |
 | `crosscheck` | referências do apkanalyzer × chamadas da dexlib2 e as divergências | comparação por classe + nome, nível APK |
 
@@ -44,8 +47,36 @@ malware de app legítimo).
 | `ota_update_sdk` | prefixos de pacote de atualização remota de código (CodePush, Expo Updates) |
 | `pos_api`, `payment_sdk`, `other_acquirer_sdk` | **vazios** no projeto: preencha os prefixos numa cópia do arquivo e use `--config` |
 
-Os fatos `calls`, `classes`, `byte_arrays` e `strings` registram em `observed_targets` a configuração
-usada (alvos e sha256 do arquivo), para o consumidor conferir que o que ele exige foi de fato observado.
+Os fatos do DEX (`calls`, `classes`, `byte_arrays`, `strings`, `constants`) registram em `observed_targets`
+a configuração usada (alvos e sha256 do arquivo), para o consumidor conferir que o que ele exige foi de
+fato observado.
+
+### Configuração: qual chave alimenta qual fato
+Todos os detectores rodam sempre; a configuração só diz o que cada um procura. Seção vazia = nada
+encontrado e nenhum custo de loop.
+
+| Chave | Fato | Exemplo |
+|---|---|---|
+| `call_targets` | `calls` | `"payment_sdk": {"class_prefixes": ["com.exemplo.sdk."]}` ou `{"methods": {"a.b.C": ["m"]}}` |
+| `string_targets` | `strings` | `"dynamic_code_loading": ["dalvik.system.DexClassLoader"]` |
+| `constant_targets` | `constants` | `"payment_sdk": {"class_prefixes": ["com.exemplo.sdk."]}` |
+| `byte_arrays` | `byte_arrays` | `{"hex_max_bytes": 4096}` |
+| — | `classes` | sempre a tabela inteira |
+
+O nome do grupo é livre e vai junto em cada achado. Exemplo de saída de `constants`:
+`{"class": "com.exemplo.sdk.BuildConfig", "field": "VERSION_NAME", "type": "java.lang.String", "value": "4.3.23", "groups": ["payment_sdk"]}`.
+Qual campo é "a versão" é decisão do consumidor.
+
+### Passada pelo DEX: motor e detectores
+- `tools/dexlib2/engine.py` (motor): percorre a tabela de classes de todas as DEX, pede a cada detector que consulte
+  os índices da DEX (`index`) e faz **um** loop de instruções por DEX, só se algum detector pediu,
+  entregando a cada um apenas os opcodes que ele declarou. Não conhece nenhuma regra.
+- `tools/dexlib2/jvm.py`: liga a JVM e abre as DEX do APK; `tools/dexlib2/client.py`: roda o processo filho.
+- `facts/dex/detectors/` (regras): um módulo por fato, cada um implementa `Detector`
+  (`on_class`, `index`, `opcodes` + `on_instruction`, `dex_stats`, `result`).
+- `facts/dex/dexpass.py`: o processo filho; só junta JVM, detectores (com a configuração) e motor.
+
+Novo fato do DEX = novo módulo em `facts/dex/detectors/` incluído em `DETECTORS`; o motor não muda.
 
 ### `calls`: como uma chamada casa com um alvo
 - `class`: a classe e o método são iguais ao alvo (ex.: `dalvik.system.DexClassLoader.<init>`).
@@ -64,24 +95,69 @@ artefato oficial do fornecedor.
 Strings do DEX podem ter surrogates soltos (comum em ofuscação). Nesses casos o caractere inválido vira
 `?` e a contagem fica em `lossy_text_count`.
 
+## Organização do código
+
+```
+apk_facts/
+  cli.py  runner.py
+  preflight.py         confere APK, configuração e pasta de saída ANTES de qualquer ferramenta
+  envelope.py          formato do JSON dos fatos + registro das ferramentas + erro estruturado
+  facts/               NEGÓCIO: um módulo por fato (o que extrair, limits, montagem do JSON)
+    dex/               os 5 fatos do DEX: extract (__init__), regras (detectors/), alvos (targets),
+                       processo filho (dexpass)
+  tools/               tudo que NÃO é regra de negócio; nunca importa facts/
+    process/           executar ferramenta: timeout, limite de saída, árvore de processos (Windows e Linux)
+    xmltree/           XML de ferramenta → árvore JSON, com as regras de segurança num lugar só
+    apkzip/            abrir o APK com limites contra zip bomb, ler entradas, extrair para temporário
+    dexlib2/           motor da passada pelo DEX (engine), JVM (jvm) e processo filho (client)
+    x509/              certificado PEM → dict (lib cryptography)
+    android/           adaptadores do SDK/NDK: locate (onde estão), apksigner, apkanalyzer, llvm
+```
+Regra: os fatos só usam `tools/`; mudança de formato de saída de uma ferramenta (ex.: apksigner 36+)
+se corrige no adaptador em `tools/android/`, sem tocar no fato. `tests/` espelha essa estrutura.
+
+### XML (`tools/xmltree`)
+Todo fato que lê XML usa `xmltree.parse` + `xmltree.to_tree`; nenhum faz parse ou limpeza por conta
+própria. `parse` recusa DTD/entidades (`<!DOCTYPE`, `<!ENTITY`: billion laughs, entidade externa),
+independente da versão do expat; troca caractere proibido no XML 1.0 por `U+FFFD` e conta as trocas
+(`invalid_xml_chars_replaced` no fato); e recusa profundidade acima de 64 (manifests reais têm ~5 níveis). `to_tree` não usa
+recursão e guarda o texto dos elementos (`"text"`), necessário em XML de recurso como o network
+security config (`<domain>exemplo.com</domain>`).
+
 ## Envelope de todo JSON
 
 `schema`, `section`, `apk.sha256`, `generated_at`, `seconds`, `tools` (nome, versão, tempo e
-**pico de memória** de cada execução), `limits`, `ok`, `error` e `data`. Qualquer erro, inclusive
-estouro de heap da JVM, vira `ok=false` com `data=null`, e o gate trata como ERRO.
+**pico de memória** de cada execução), `limits`, `ok`, `error`, `error_detail` e `data`. Qualquer erro,
+inclusive estouro de heap da JVM, vira `ok=false` com `data=null`, e o gate trata como ERRO.
+
+`error` é uma linha (compatibilidade). `error_detail` é o mesmo erro estruturado:
+- falha de ferramenta: `{"type": "ToolError", "tool", "reason": "exit_code"|"timeout"|"output_limit",
+  "returncode", "seconds", "stdout_tail", "stderr_tail", "message", "stage": "extract"}`; os `*_tail` são
+  as últimas linhas inteiras (até 4000 caracteres) e `message` traz a última linha útil (ex.: a exceção);
+- entrada inválida: `{"type": "PreflightError", "problems": [...], "stage": "preflight"}`;
+- outro erro: `{"type", "message", "stage"}`.
+
+### Entrada inválida para tudo antes (preflight)
+Antes de qualquer ferramenta: o APK existe, é arquivo, não é vazio, é zip, respeita os limites contra zip
+bomb e tem `AndroidManifest.xml`; a configuração é JSON e os tipos de `call_targets`, `string_targets`,
+`constant_targets`, `byte_arrays` e `api_level` estão certos; a pasta de saída aceita escrita; o
+`crosscheck` sozinho acha o `calls.json`. Se algo falha, nenhuma ferramenta roda: cada fato pedido sai
+com `ok=false` (stage `preflight`), a CLI lista os problemas e sai com código 3.
 
 ## Uso
 
 ```
-pip install -e .                    # dependência: JPype1
+pip install -e .                    # dependências: JPype1, cryptography
 apk-facts doctor                    # ferramentas encontradas e versões
 apk-facts run app.apk --out-dir fatos/                 # todos os fatos (sem crosscheck)
 apk-facts run app.apk --out-dir fatos/ --crosscheck    # + contraprova
 apk-facts calls app.apk --out calls.json               # um fato
+apk-facts constants app.apk --config minha.json         # constantes das classes-alvo
 apk-facts-calls app.apk                                # idem, executável dedicado
 apk-facts crosscheck app.apk --facts-dir fatos/
 ```
-Todos os comandos têm `--help`. Saída: 0 = ok; 4 = algum fato com erro; 3 = erro de uso.
+Todos os comandos têm `--help`. Saída: 0 = ok; 4 = algum fato com erro; 3 = erro de uso ou entrada
+inválida (nenhuma ferramenta roda).
 
 Em Python: `from apk_facts import run; docs = run("app.apk", ["calls", "signature"], out_dir="fatos/")`.
 
@@ -105,22 +181,34 @@ As ferramentas rodam em sequência: files → signature → manifest → dexlib2
 (→ crosscheck). No máximo **uma JVM viva por vez**. A JVM da dexlib2 roda num processo Python
 filho, que termina ao fim da etapa, com `-Xmx` e `-XX:+ExitOnOutOfMemoryError`.
 
+Toda ferramenta roda por `apk_facts/tools/process` (`run(tool, args)`), que usa `ChildProcess`: a árvore
+inteira do processo (filho e netos) morre no timeout, no limite de saída, ao fim normal (órfãos são
+varridos) e em erro ou Ctrl+C do chamador. Linux/macOS: sessão própria + `killpg`, e só uma thread
+recolhe o processo. Windows: Job Object + varredura pelo PID do pai (pega o Python da Microsoft Store,
+cujo interpretador nasce fora do Job). Pico de memória: `rusage` no Linux/macOS, working set no
+Windows (do processo filho direto: com launcher de venv/Store, é o do launcher).
+
 Medido nas 3 amostras (40–71 MB), com Java 21:
 
 | Etapa | Tempo | Pico |
 |---|---|---|
 | apksigner | 0,4–1,6 s | 75–225 MB |
 | apkanalyzer manifest | ~1 s | ~95 MB |
-| dexlib2 (calls+classes+byte_arrays+strings) | 12–16 s | 213–271 MB |
+| dexlib2 (todos os fatos do DEX) | 12–16 s | 213–271 MB |
 | llvm-readelf/nm (todas as `.so`) | 1,6–7 s | ~50–60 MB |
 | apkanalyzer dex packages (crosscheck) | 4–15 s | 318–450 MB |
 
 ## Testes
 
 ```
-python -m unittest discover -s tests            # unitários (sem SDK)
-APK_SAMPLES_DIR=... ANDROID_HOME=... python -m unittest discover -s tests   # + amostras
+python -m unittest                                    # unitários (sem SDK), na raiz do projeto
+APK_SAMPLES_DIR=... ANDROID_HOME=... python -m unittest   # + amostras (tests/test_samples.py)
 ```
+`tests/` espelha `src/apk_facts/`: um arquivo de teste por módulo (`tests/facts/dex/detectors/test_calls.py`
+testa `facts/dex/detectors/calls.py`). Motor e detectores são testados sem JVM, com os objetos falsos de
+`tests/tools/dexlib2/fakes.py` (genéricos) e `tests/facts/dex/fakes.py` (opcodes dos detectores). Os
+certificados dos testes de `x509` e `signature` são gerados na hora.
+
 Com `APK_SAMPLES_DIR`, os testes rodam todos os fatos em cada APK da pasta e verificam: tudo `ok`,
 envelope, contraprova sem divergência, nomes das `.so` e estouro de heap virando erro. Expectativas
 específicas de cada APK (chamadas, URLs, pacote, certificado) ficam num arquivo **local**, fora do projeto:
@@ -130,7 +218,8 @@ específicas de cada APK (chamadas, URLs, pacote, certificado) ficam num arquivo
 {"app.apk": {"manifest_package": "com.exemplo", "schemes_verified": ["v2"],
              "calls": [{"caller_class": "com.exemplo.A", "callee_class": "dalvik.system.DexClassLoader",
                         "callee_method": "<init>", "match": "class"}],
-             "byte_array_urls_prefix": ["https://"], "strings_count": 0}}
+             "byte_array_urls_prefix": ["https://"], "strings_count": 0,
+             "constants": [{"class": "com.exemplo.sdk.BuildConfig", "field": "VERSION_NAME", "value": "1.0"}]}}
 ```
 `APK_FACTS_CONFIG` aponta a configuração de alvos usada nos testes (padrão: a do pacote).
 

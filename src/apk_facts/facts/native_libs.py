@@ -1,80 +1,43 @@
-"""Fato `native_libs`: cada arquivo ELF do APK, lido com as ferramentas LLVM do NDK.
-
-- `llvm-readelf --elf-output-style=JSON --file-header --needed-libs --notes`: guardado como a ferramenta
-  entrega (cabecalho, NEEDED, build-id).
-- `llvm-nm -D --format=posix`: simbolos dinamicos ("nome tipo valor tamanho"). Guardamos os exports
-  `Java_*`/`JNI_OnLoad` (definidos) e os simbolos importados (tipo U).
-Entram todos os arquivos com magic ELF (7f454c46), em qualquer caminho do APK."""
-import json
-import os
-import shutil
-import tempfile
-import zipfile
-
-from .. import proc, toolchain
-from ..common import tool_record
-from .files import check_limits
+"""Fato `native_libs`: cada arquivo ELF do APK, em qualquer caminho (magic 7f454c46), lido com o
+llvm-readelf e o llvm-nm do NDK (tools.android.llvm). Do nm guardamos os exports JNI (`Java_*`,
+`JNI_OnLoad`, `JNI_OnUnload`), a contagem de simbolos definidos e os importados."""
+from ..envelope import tool_record_runs
+from ..tools import apkzip
+from ..tools.android import llvm, locate
 
 NAME = "native_libs"
 LIMITS = ["exports Java_* ausentes nao provam ausencia de JNI: registro dinamico (RegisterNatives) nao gera export"]
 
 ELF_MAGIC = b"\x7fELF"
+JNI_NAMES = ("JNI_OnLoad", "JNI_OnUnload")
 
 
-def _nm(tool, path):
-    res = proc.run(tool, ["-D", "--format=posix", path], check=False)
-    defined, imported = [], []
-    for line in res.stdout.splitlines():
-        parts = line.split()
-        if len(parts) < 2:
-            continue
-        name, kind = parts[0], parts[1]
-        if kind == "U":
-            imported.append(name)
-        elif kind != "w" and kind != "v":
-            defined.append(name)
-    jni = sorted(n for n in defined if n.startswith("Java_") or n in ("JNI_OnLoad", "JNI_OnUnload"))
-    return {"jni_exports": jni, "defined_count": len(defined), "imported": sorted(set(imported)),
-            "exit_code": res.returncode}, res
+def jni_exports(defined):
+    return sorted(n for n in defined if n.startswith("Java_") or n in JNI_NAMES)
+
+
+def library_record(name, size, elf, nm):
+    """Uma .so: o que o readelf e o nm disseram, com o caminho DENTRO do APK (nao o temporario)."""
+    if elf.elf is not None and "FileSummary" in elf.elf:
+        elf.elf["FileSummary"]["File"] = name
+    return {"name": name, "size": size,
+            "readelf": elf.elf, "readelf_exit_code": elf.exit_code, "readelf_stderr": elf.stderr,
+            "symbols": {"jni_exports": jni_exports(nm.defined), "defined_count": len(nm.defined),
+                        "imported": nm.imported, "exit_code": nm.exit_code}}
 
 
 def extract(ctx):
-    readelf, nm = toolchain.llvm_readelf(), toolchain.llvm_nm()
-    libs, runs = [], {"llvm-readelf": [], "llvm-nm": []}
-    tmp = tempfile.mkdtemp(prefix="apkfacts-elf-")
-    try:
-        with zipfile.ZipFile(ctx.apk_path) as z:
-            for info in check_limits(z):
-                with z.open(info) as f:
-                    if f.read(4) != ELF_MAGIC:
-                        continue
-                path = os.path.join(tmp, "lib.so")
-                with z.open(info) as src, open(path, "wb") as dst:
-                    shutil.copyfileobj(src, dst, 1 << 20)
-                r = proc.run(readelf, ["--elf-output-style=JSON", "--file-header", "--needed-libs", "--notes", path],
-                             check=False)
-                try:
-                    elf = json.loads(r.stdout)[0] if r.stdout.strip() else None
-                except json.JSONDecodeError:
-                    elf = None
-                if elf and "FileSummary" in elf:
-                    elf["FileSummary"]["File"] = info.filename
-                syms, nr = _nm(nm, path)
-                runs["llvm-readelf"].append(r)
-                runs["llvm-nm"].append(nr)
-                libs.append({"name": info.filename, "size": info.file_size,
-                             "readelf": elf, "readelf_exit_code": r.returncode,
-                             "readelf_stderr": r.stderr.strip()[-500:] or None, "symbols": syms})
-                os.remove(path)
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
-    tools = []
-    for tool in (readelf, nm):
-        rs = runs[tool.name]
-        rec = tool_record(tool)
-        rec["runs"] = len(rs)
-        rec["seconds"] = round(sum(r.seconds for r in rs), 2)
-        peaks = [r.peak_rss_mb for r in rs if r.peak_rss_mb is not None]
-        rec["peak_rss_mb"] = max(peaks) if peaks else None
-        tools.append(rec)
-    return {"libraries": libs, "count": len(libs)}, tools
+    readelf_tool, nm_tool = locate.llvm_readelf(), locate.llvm_nm()
+    libs, readelf_runs, nm_runs = [], [], []
+    with apkzip.open_apk(ctx.apk_path) as apk:
+        for e in apk.entries:
+            if e.head(4) != ELF_MAGIC:
+                continue
+            with e.extracted() as path:
+                elf = llvm.readelf(readelf_tool, path)
+                nm = llvm.nm(nm_tool, path)
+            readelf_runs += elf.runs
+            nm_runs.append(nm.run)
+            libs.append(library_record(e.name, e.size, elf, nm))
+    return {"libraries": libs, "count": len(libs)}, [tool_record_runs(readelf_tool, readelf_runs),
+                                                      tool_record_runs(nm_tool, nm_runs)]

@@ -5,13 +5,16 @@
   apk-facts <fato> APK [--out ARQ]                   um fato (saida padrao: stdout)
   apk-facts-<fato> APK [--out ARQ]                   idem, executavel dedicado
 
-Codigos de saida: 0 = fatos gerados sem erro; 4 = algum fato saiu com erro (ok=false); 3 = erro de uso.
+Codigos de saida: 0 = fatos gerados sem erro; 4 = algum fato saiu com erro (ok=false);
+3 = erro de uso ou entrada invalida (APK, configuracao, pasta de saida): nenhuma ferramenta roda.
 """
 import argparse
 import json
 import sys
 
-from . import runner, toolchain
+from . import runner
+from .preflight import PreflightError
+from .tools.android import locate
 
 FACT_HELP = {
     "files": "conteudo do APK (zipfile): nome, tamanhos, sha256, magic de cada entrada",
@@ -22,6 +25,7 @@ FACT_HELP = {
     "classes": "dexlib2: classes do APK com superclasse e interfaces",
     "byte_arrays": "dexlib2: arrays de bytes que, lidos como texto, contem URLs",
     "strings": "dexlib2: strings constantes iguais a nomes de classes-alvo (ex.: dalvik.system.DexClassLoader)",
+    "constants": "dexlib2: campos static final com valor constante nas classes-alvo (ex.: BuildConfig de um SDK)",
     "crosscheck": "OPCIONAL: apkanalyzer dex packages x calls (precisa do calls.json)",
 }
 
@@ -50,9 +54,20 @@ def _single(name, argv=None, prog=None):
     if name == "crosscheck":
         p.add_argument("--facts-dir", required=True, help="pasta com o calls.json do mesmo APK")
     a = p.parse_args(argv)
-    docs = runner.run(a.apk, [name], a.config, getattr(a, "facts_dir", None))
+    try:
+        docs = runner.run(a.apk, [name], a.config, getattr(a, "facts_dir", None))
+    except PreflightError as e:
+        _refused(e)
+        _emit(e.docs[name], a.out)
+        return 3
     _emit(docs[name], a.out)
     return 0 if docs[name]["ok"] else 4
+
+
+def _refused(err):
+    print("entrada invalida, nenhuma ferramenta rodou:", file=sys.stderr)
+    for problem in err.problems:
+        print(f"  - {problem}", file=sys.stderr)
 
 
 def main(argv=None):
@@ -75,15 +90,19 @@ def main(argv=None):
         return _single(name, argv[1:])
     a = p.parse_args(argv)
     if a.cmd == "doctor":
-        st = toolchain.doctor()
+        st = locate.doctor()
         for k, v in st.items():
             print(f"{'OK ' if v['ok'] else 'FALTA'} {k:<13} {v['info']}")
         return 0 if all(v["ok"] for v in st.values()) else 4
     if a.cmd == "run":
         sections = list(a.only or runner.DEFAULT) + (["crosscheck"] if a.crosscheck else [])
-        docs = runner.run(a.apk, sections, a.config, out_dir=a.out_dir,
-                          on_done=lambda n, d: print(f"{'ok  ' if d['ok'] else 'ERRO'} {n:<12} {d['seconds']}s"
-                                                     + ("" if d["ok"] else f"  {d['error']}"), file=sys.stderr))
+        try:
+            docs = runner.run(a.apk, sections, a.config, out_dir=a.out_dir,
+                              on_done=lambda n, d: print(f"{'ok  ' if d['ok'] else 'ERRO'} {n:<12} {d['seconds']}s"
+                                                         + ("" if d["ok"] else f"  {d['error']}"), file=sys.stderr))
+        except PreflightError as e:
+            _refused(e)
+            return 3
         return 0 if all(d["ok"] for d in docs.values()) else 4
     p.print_help()
     return 3
@@ -103,6 +122,7 @@ calls_main = _entry("calls")
 classes_main = _entry("classes")
 byte_arrays_main = _entry("byte_arrays")
 strings_main = _entry("strings")
+constants_main = _entry("constants")
 crosscheck_main = _entry("crosscheck")
 
 if __name__ == "__main__":

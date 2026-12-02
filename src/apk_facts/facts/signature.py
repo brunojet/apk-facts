@@ -1,67 +1,50 @@
-"""Fato `signature`: `apksigner verify -v --print-certs` (build-tools oficial).
+"""Fato `signature`: o que o apksigner diz sobre a assinatura (tools.android.apksigner) e, de cada
+certificado que ele entrega em PEM, a descricao estruturada (tools.x509): titular, emissor, serie,
+validade, algoritmos e fingerprints.
 
-A saida do apksigner e uma linha por fato no formato "chave: valor". O Python so separa chave e
-valor; o texto bruto vai junto como evidencia. Codigo de saida != 0 do apksigner e o fato
-"nao verifica" (verifies=false), nao erro da extracao. Se a versao suportar --print-certs-pem,
-os certificados PEM tambem sao guardados."""
-import re
-
-from .. import proc, toolchain
-from ..common import tool_record
+Codigo de saida != 0 do apksigner e o fato "nao verifica" (verifies=false), nao erro da extracao. Sem
+resultado nenhum (nem "Verifies" nem "DOES NOT VERIFY") e erro. O texto bruto vai junto como evidencia.
+Validade vencida ou chave fraca NAO sao julgadas aqui: so os valores; quem decide e o gate."""
+from ..envelope import tool_record
+from ..tools import x509
+from ..tools.android import apksigner, locate
+from ..tools.android.locate import Tool
 
 NAME = "signature"
-LIMITS = []
-
-SCHEME = re.compile(r"^Verified using (v[\d.]+) scheme \(([^)]*)\): (true|false)$")
-FOR = re.compile(r"^Verified for (\w+): (true|false)$")
-SIGNER = re.compile(r"^Signer #(\d+) (.+?): (.*)$")
-PEM = re.compile(r"-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----", re.S)
+LIMITS = ["certificates: so os certificados que o apksigner entrega em PEM (--print-certs-pem); "
+          "build-tools sem essa opcao -> certificates=null",
+          "datas em UTC; o fato nao compara validade com a data de hoje (decisao do gate)"]
 
 
-def _supports_pem(tool):
-    res = proc.run(tool, ["verify", "-h"], check=False)
-    return "--print-certs-pem" in (res.stdout + res.stderr)
+def certificates(pems):
+    """-> lista na ordem do apksigner, sem repetir o mesmo PEM; PEM ilegivel vira {"error": ...}."""
+    out, seen = [], set()
+    for pem in pems:
+        key = "".join(pem.split())
+        if key in seen:
+            continue
+        seen.add(key)
+        try:
+            out.append(x509.describe(pem))
+        except ValueError as e:
+            out.append({"error": f"certificado ilegivel: {e}"})
+    return out
 
 
-def parse(text):
-    lines = [ln.rstrip() for ln in text.splitlines()]
-    data = {"verifies": None, "schemes": {}, "verified_for": {}, "number_of_signers": None,
-            "signers": {}, "errors": [], "warnings": [], "other": {}}
-    for ln in lines:
-        if ln == "Verifies":
-            data["verifies"] = True
-        elif ln == "DOES NOT VERIFY":
-            data["verifies"] = False
-        elif ln.startswith("ERROR"):
-            data["errors"].append(ln)
-        elif ln.startswith("WARNING"):
-            data["warnings"].append(ln)
-        elif m := SCHEME.match(ln):
-            data["schemes"][m.group(1)] = {"name": m.group(2), "verified": m.group(3) == "true"}
-        elif m := FOR.match(ln):
-            data["verified_for"][m.group(1)] = m.group(2) == "true"
-        elif ln.startswith("Number of signers: "):
-            data["number_of_signers"] = int(ln.split(": ", 1)[1])
-        elif m := SIGNER.match(ln):
-            data["signers"].setdefault(m.group(1), {})[m.group(2)] = m.group(3)
-        elif ": " in ln and not ln.startswith("-----"):
-            k, v = ln.split(": ", 1)
-            data["other"][k] = v
-    data["signers"] = [dict(index=int(k), **v) for k, v in sorted(data["signers"].items(), key=lambda kv: int(kv[0]))]
-    return data
+def build_data(v):
+    """apksigner.Verify -> data do fato. Sem resultado nenhum do apksigner e erro (RuntimeError)."""
+    if v.parsed["verifies"] is None:
+        raise RuntimeError(f"apksigner sem resultado (codigo {v.exit_code}): {v.run.stderr.strip()[-300:]}")
+    certs = certificates(v.certificates_pem) if v.certificates_pem is not None else None
+    return dict(v.parsed, exit_code=v.exit_code, certificates=certs, certificates_pem=v.certificates_pem,
+                raw_output=v.raw_output)
 
 
 def extract(ctx):
-    tool = toolchain.apksigner()
-    args = ["verify", "-v", "--print-certs"]
-    pem = _supports_pem(tool)
-    if pem:
-        args.append("--print-certs-pem")
-    res = proc.run(tool, args + [ctx.apk_path], check=False)
-    data = parse(res.stdout + "\n" + res.stderr)
-    if data["verifies"] is None:
-        raise RuntimeError(f"apksigner sem resultado (codigo {res.returncode}): {res.stderr.strip()[-300:]}")
-    data["exit_code"] = res.returncode
-    data["certificates_pem"] = PEM.findall(res.stdout) if pem else None
-    data["raw_output"] = res.stdout
-    return data, [tool_record(tool, res)]
+    tool = locate.apksigner()
+    v = apksigner.verify(tool, ctx.apk_path)
+    data = build_data(v)
+    tools = [tool_record(tool, v.run)]
+    if data["certificates"] is not None:
+        tools.append(tool_record(Tool("x509", [], x509.VERSION)))
+    return data, tools

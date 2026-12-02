@@ -1,5 +1,5 @@
 {
-  "_comment": "O que o apk-facts OBSERVA no DEX (nao e politica). Criterio: APIs que permitem carregar/executar codigo remoto e WebView. call_targets: grupo -> methods {classe: [metodos]} e/ou class_prefixes [prefixos de pacote]. string_targets: nomes de classe procurados em strings constantes (comparacao exata). Nomes no formato Java (a.b.C). pos_api, payment_sdk e other_acquirer_sdk ficam VAZIOS aqui: preencha os prefixos numa copia deste arquivo e use --config.",
+  "_comment": "O que o apk-facts OBSERVA no DEX (nao e politica). Criterio: APIs que permitem carregar/executar codigo remoto e WebView. call_targets: grupo -> methods {classe: [metodos]} e/ou class_prefixes [prefixos de pacote]. string_targets: nomes de classe procurados em strings constantes (comparacao exata). Nomes no formato Java (a.b.C). constant_targets: grupo -> class_prefixes cujas classes tem os campos static final registrados (ex.: BuildConfig do SDK). pos_api, payment_sdk e other_acquirer_sdk ficam VAZIOS aqui: preencha os prefixos numa copia deste arquivo e use --config.",
   "api_level": 30,
   "call_targets": {
     "dynamic_code_loading": {
@@ -101,6 +101,14 @@
     "package_install": [
       "android.content.pm.PackageInstaller"
     ]
+  },
+  "constant_targets": {
+    "payment_sdk": {
+      "class_prefixes": []
+    },
+    "pos_api": {
+      "class_prefixes": []
+    }
   },
   "byte_arrays": {
     "_comment": "arrays de bytes (fill-array-data, elemento de 1 byte) cujo conteudo lido como texto contem http:// ou https://",

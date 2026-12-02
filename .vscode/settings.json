@@ -1,0 +1,22 @@
+{
+    // -t . : a raiz do projeto e o topo da descoberta, entao os testes viram tests.dex..., tests.tools...
+    //        (sem isso viram dex..., tools... e os imports relativos "from ..fakes" quebram)
+    "python.testing.unittestArgs": [
+        "-v",
+        "-s",
+        "./tests",
+        "-t",
+        ".",
+        "-p",
+        "test_*.py"
+    ],
+    "python.testing.pytestEnabled": false,
+    "python.testing.unittestEnabled": true,
+    "python.testing.cwd": "${workspaceFolder}",
+    // src/ no PYTHONPATH (arquivo .env) para "import apk_facts" funcionar sem pip install -e .
+    "python.envFile": "${workspaceFolder}/.env",
+    "python.analysis.extraPaths": ["${workspaceFolder}/src"],
+    "terminal.integrated.env.windows": {"PYTHONPATH": "${workspaceFolder}/src"},
+    "terminal.integrated.env.linux": {"PYTHONPATH": "${workspaceFolder}/src"},
+    "terminal.integrated.env.osx": {"PYTHONPATH": "${workspaceFolder}/src"}
+}
