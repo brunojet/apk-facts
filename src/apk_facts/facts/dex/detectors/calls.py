@@ -6,7 +6,8 @@ Casamento:
   subclass_of_target -> classe do APK cuja cadeia de superclasses (tabela do proprio APK) chega a
                         classe-alvo, com o mesmo nome de metodo (construtores nao); a cadeia vai junto.
 Indice: so as referencias de metodo da tabela da DEX que casam com algum alvo sao procuradas no loop."""
-from ....tools.dexlib2.engine import Detector, js
+from ....tools.dexlib2.engine import js
+from ....tools.dexlib2.indexed import SiteCounter, TableIndexed
 from ..targets import java_name, load_targets
 
 INVOKES = ("INVOKE_VIRTUAL", "INVOKE_SUPER", "INVOKE_DIRECT", "INVOKE_STATIC", "INVOKE_INTERFACE",
@@ -33,31 +34,37 @@ def _target(h):
     return t
 
 
-class Calls(Detector):
+def _call(site, callee, hits):
+    cls, rest = callee.split("->", 1)
+    return {"dex": site.dex, "caller_class": java_name(site.class_desc), "caller_method": site.method_name,
+            "caller_proto": site.method_proto, "callee": callee, "callee_class": java_name(cls),
+            "callee_method": rest.split("(", 1)[0], "targets": [_target(h) for h in hits]}
+
+
+class Calls(TableIndexed):
     NAME = "calls"
+    STAT_KEY = "target_references_in_table"
 
     def __init__(self, cfg, jv):
+        super().__init__()
         self.opcodes = frozenset(getattr(jv.Opcode, n) for n in INVOKES)
         self._method_ref = jv.ReferenceType.METHOD
         self.t_methods, self.t_prefixes, self.t_names = load_targets(cfg)
         self.supers = {}
-        self.wanted = {}
-        self.calls = {}
-        self._in_table = {}
+        self.calls = SiteCounter()
 
     def on_class(self, dex, cls, desc):
         sup = cls.getSuperclass()
         self.supers[desc] = js(sup) if sup else None
 
-    def index(self, dex, dexfile):
+    def find_in_table(self, dexfile):
+        """Referencias de metodo da DEX que atingem algum alvo -> {referencia: alvos}."""
         wanted = {}
         for ref in dexfile.getReferences(self._method_ref):
             hits = self._hits(js(ref.getDefiningClass()), js(ref.getName()))
             if hits:
                 wanted[js(ref)] = hits
-        self.wanted = wanted
-        self._in_table[dex] = len(wanted)
-        return bool(wanted)
+        return wanted
 
     def _hits(self, cls, name):
         """Alvos que a referencia (classe, metodo) atinge: por classe, por prefixo ou, se nenhum, por subclasse."""
@@ -77,23 +84,8 @@ class Calls(Detector):
     def on_instruction(self, site, ins):
         callee = js(ins.getReference())
         hits = self.wanted.get(callee)
-        if not hits:
-            return
-        key = (site.dex, site.class_desc, site.method_name, site.method_proto, callee)
-        entry = self.calls.get(key)
-        if entry is None:
-            entry = self.calls[key] = {
-                "dex": site.dex, "caller_class": java_name(site.class_desc), "caller_method": site.method_name,
-                "caller_proto": site.method_proto, "callee": callee,
-                "callee_class": java_name(callee.split("->", 1)[0]),
-                "callee_method": callee.split("->", 1)[1].split("(", 1)[0],
-                "targets": [_target(h) for h in hits],
-                "count": 0}
-        entry["count"] += 1
-
-    def dex_stats(self, dex):
-        return {"target_references_in_table": self._in_table.get(dex, 0)}
+        if hits:
+            self.calls.add(site, callee, lambda: _call(site, callee, hits))
 
     def result(self):
-        return {"calls": sorted(self.calls.values(),
-                                key=lambda e: (e["dex"], e["caller_class"], e["caller_method"], e["callee"]))}
+        return {"calls": self.calls.entries(lambda e: (e["dex"], e["caller_class"], e["caller_method"], e["callee"]))}

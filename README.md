@@ -77,7 +77,9 @@ Qual campo é "a versão" é decisão do consumidor.
 - `facts/dex/dexpass.py`: o processo filho; só junta JVM, detectores (com a configuração) e motor.
 
 Novo fato do DEX = novo módulo em `facts/dex/detectors/` (classe com `NAME` = nome do fato) incluído em
-`DETECTORS`; o motor não muda. O processo filho monta só os detectores dos fatos pedidos (`--only`): pedir
+`DETECTORS`; o motor não muda. Detector do tipo "procura na tabela da DEX e conta onde aparece" (como
+`calls` e `strings`) herda `TableIndexed` e usa `SiteCounter` (`tools/dexlib2/indexed.py`): só define o que
+procurar (`find_in_table`), o nome do número em `dex_stats` (`STAT_KEY`) e os campos de cada achado. O processo filho monta só os detectores dos fatos pedidos (`--only`): pedir
 só `classes` não faz loop de instruções; `dex_stats` traz os números dos detectores que rodaram.
 
 ### `calls`: como uma chamada casa com um alvo
