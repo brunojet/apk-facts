@@ -214,6 +214,11 @@ python -m coverage combine && python -m coverage report
 `_posix.py` só roda no Linux e `_windows.py` só no Windows: para o total real, rode nos dois e junte os
 arquivos `.coverage.*` com `coverage combine`. As ferramentas do SDK são trocadas nos testes unitários por
 `tests/fake_tool.py` (processo de verdade com saída pronta) e o APK por `tests/fake_apk.py` (zip criado na hora).
+
+Travas automáticas (rodam junto com os testes, só com a biblioteca padrão):
+- `tests/test_complexity.py`: toda função de `src/apk_facts` com complexidade ciclomática ≤ 10, no máximo
+  3 blocos aninhados (`elif` não conta) e no máximo 2 loops aninhados. Passou disso, quebre em funções com nome.
+- `tests/test_repository.py`: todo arquivo do projeto termina com quebra de linha.
 `tests/` espelha `src/apk_facts/`: um arquivo de teste por módulo (`tests/facts/dex/detectors/test_calls.py`
 testa `facts/dex/detectors/calls.py`). Motor e detectores são testados sem JVM, com os objetos falsos de
 `tests/tools/dexlib2/fakes.py` (genéricos) e `tests/facts/dex/fakes.py` (opcodes dos detectores). Os

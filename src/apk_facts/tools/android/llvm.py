@@ -29,11 +29,10 @@ class Nm:
 def needed_libs(text):
     """Saida de `llvm-readelf --needed-libs` (texto) -> lista de nomes."""
     out, inside = [], False
-    for line in text.splitlines():
-        s = line.strip()
+    for s in (line.strip() for line in text.splitlines()):
         if s.startswith("NeededLibraries ["):
             inside = True
-        elif inside and s == "]":
+        elif s == "]":
             inside = False
         elif inside and s:
             out.append(s)

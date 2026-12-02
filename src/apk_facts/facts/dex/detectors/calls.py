@@ -50,20 +50,27 @@ class Calls(Detector):
     def index(self, dex, dexfile):
         wanted = {}
         for ref in dexfile.getReferences(self._method_ref):
-            cls, name = js(ref.getDefiningClass()), js(ref.getName())
-            hits = [(g, "class", cls) for g in self.t_methods.get(cls, {}).get(name, [])]
-            hits += [(g, "class_prefix", cls) for p, g in self.t_prefixes if cls.startswith(p)]
-            if not hits and cls in self.supers and cls not in self.t_methods and name in self.t_names:
-                chain = superclass_chain(cls, self.supers)
-                for g, tc in self.t_names[name]:
-                    if tc in chain:
-                        hits.append((g, "subclass_of_target", tc,
-                                     [java_name(x) for x in chain[:chain.index(tc) + 1]]))
+            hits = self._hits(js(ref.getDefiningClass()), js(ref.getName()))
             if hits:
                 wanted[js(ref)] = hits
         self.wanted = wanted
         self._in_table[dex] = len(wanted)
         return bool(wanted)
+
+    def _hits(self, cls, name):
+        """Alvos que a referencia (classe, metodo) atinge: por classe, por prefixo ou, se nenhum, por subclasse."""
+        hits = [(g, "class", cls) for g in self.t_methods.get(cls, {}).get(name, [])]
+        hits += [(g, "class_prefix", cls) for p, g in self.t_prefixes if cls.startswith(p)]
+        return hits or self._subclass_hits(cls, name)
+
+    def _subclass_hits(self, cls, name):
+        """Classe do APK (fora dos alvos) cuja cadeia de superclasses chega a uma classe-alvo com esse metodo."""
+        if cls not in self.supers or cls in self.t_methods or name not in self.t_names:
+            return []
+        chain = superclass_chain(cls, self.supers)
+        position = {c: i for i, c in enumerate(chain)}
+        return [(g, "subclass_of_target", tc, [java_name(x) for x in chain[:position[tc] + 1]])
+                for g, tc in self.t_names[name] if tc in position]
 
     def on_instruction(self, site, ins):
         callee = js(ins.getReference())

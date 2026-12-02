@@ -55,16 +55,17 @@ def sdk_root():
 
 
 def _props(path):
-    out = {}
+    """source.properties -> {chave: valor}; arquivo ausente ou ilegivel = {}."""
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
-            for line in f:
-                if "=" in line:
-                    k, v = line.split("=", 1)
-                    out[k.strip()] = v.strip()
+            return _parse_props(f)
     except OSError:
-        pass
-    return out
+        return {}
+
+
+def _parse_props(lines):
+    pairs = (line.split("=", 1) for line in lines if "=" in line)
+    return {k.strip(): v.strip() for k, v in pairs}
 
 
 def java_home():
@@ -193,33 +194,40 @@ def llvm_nm():
 
 
 # jars que o processo Python carrega via JPype (dexlib2 e dependencias)
-_SMALI_JARS = ("smali-dexlib2", "smali-util")
-_DEP_JARS = (os.path.join("com", "google", "guava", "guava"), os.path.join("com", "google", "guava", "failureaccess"))
+_SMALI_JARS = (("com", "android", "tools", "smali", "smali-dexlib2"),
+               ("com", "android", "tools", "smali", "smali-util"))
+_DEP_JARS = (("com", "google", "guava", "guava"), ("com", "google", "guava", "failureaccess"))
 
 
 def dexlib2_classpath():
     """Jars da dexlib2 (e smali-util) + guava. APK_FACTS_DEXLIB2_CLASSPATH (separado por os.pathsep)
     ou os jars que ja vem no cmdline-tools do SDK (lib/external/...)."""
     v = os.environ.get("APK_FACTS_DEXLIB2_CLASSPATH")
-    if v:
-        jars = [j for j in v.split(os.pathsep) if j]
-        missing = [j for j in jars if not os.path.isfile(j)]
-        if missing:
-            raise ToolNotFound(f"APK_FACTS_DEXLIB2_CLASSPATH: arquivos ausentes {missing}")
-        return jars
+    return _classpath_from_env(v) if v else _classpath_from_sdk()
+
+
+def _classpath_from_env(value):
+    jars = [j for j in value.split(os.pathsep) if j]
+    missing = [j for j in jars if not os.path.isfile(j)]
+    if missing:
+        raise ToolNotFound(f"APK_FACTS_DEXLIB2_CLASSPATH: arquivos ausentes {missing}")
+    return jars
+
+
+def _newest_jars(ext, parts):
+    """Jars da maior versao em lib/external/<parts>/<versao>/ (vazio se nao houver)."""
+    hit = _highest(glob.glob(os.path.join(ext, *parts, "*")))
+    return glob.glob(os.path.join(hit, "*.jar")) if hit else []
+
+
+def _classpath_from_sdk():
     d = os.environ.get("APK_FACTS_APKANALYZER_HOME") or cmdline_tools_dir()
     if not d:
         raise ToolNotFound("dexlib2 nao encontrada (APK_FACTS_DEXLIB2_CLASSPATH ou ANDROID_HOME/cmdline-tools)")
     ext = os.path.join(d, "lib", "external")
     jars = []
-    for name in _SMALI_JARS:
-        hit = _highest(glob.glob(os.path.join(ext, "com", "android", "tools", "smali", name, "*")))
-        if hit:
-            jars += glob.glob(os.path.join(hit, "*.jar"))
-    for dep in _DEP_JARS:
-        hit = _highest(glob.glob(os.path.join(ext, dep, "*")))
-        if hit:
-            jars += glob.glob(os.path.join(hit, "*.jar"))
+    for parts in _SMALI_JARS + _DEP_JARS:
+        jars += _newest_jars(ext, parts)
     if not any("smali-dexlib2" in os.path.basename(j) for j in jars):
         raise ToolNotFound(f"smali-dexlib2 nao encontrada em {ext}")
     return jars

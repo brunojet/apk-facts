@@ -81,36 +81,60 @@ class Site:
 
 def walk(dexes, detectors):
     """dexes: [(nome, DexFile)]. Devolve as estatisticas por DEX; os achados ficam nos detectores."""
-    for n, d in dexes:
-        for c in d.getClasses():
-            desc = js(c.getType())
-            for det in detectors:
-                det.on_class(n, c, desc)
+    _announce_classes(dexes, detectors)
     stats = []
-    for n, d in dexes:
-        by_op = {}
+    for name, dexfile in dexes:
+        by_op = _dispatch_table(name, dexfile, detectors)
+        n_methods, n_ins = _scan_instructions(name, dexfile, by_op) if by_op else (0, 0)
+        st = {"dex": name, "methods_with_code": n_methods, "instructions": n_ins}
         for det in detectors:
-            if det.index(n, d):
-                for op in det.opcodes:
-                    by_op.setdefault(op, []).append(det)
-        n_methods = n_ins = 0
-        if by_op:
-            for c in d.getClasses():
-                desc = js(c.getType())
-                for m in c.getMethods():
-                    impl = m.getImplementation()
-                    if impl is None:
-                        continue
-                    n_methods += 1
-                    site = Site(n, desc, m)
-                    for ins in impl.getInstructions():
-                        n_ins += 1
-                        dets = by_op.get(ins.getOpcode())
-                        if dets:
-                            for det in dets:
-                                det.on_instruction(site, ins)
-        st = {"dex": n, "methods_with_code": n_methods, "instructions": n_ins}
-        for det in detectors:
-            st.update(det.dex_stats(n))
+            st.update(det.dex_stats(name))
         stats.append(st)
     return stats
+
+
+def _announce_classes(dexes, detectors):
+    """Passo 1: cada classe de TODAS as DEX vai a todos os detectores, antes de qualquer loop."""
+    for name, dexfile in dexes:
+        for cls in dexfile.getClasses():
+            _announce(name, cls, js(cls.getType()), detectors)
+
+
+def _announce(name, cls, desc, detectors):
+    for det in detectors:
+        det.on_class(name, cls, desc)
+
+
+def _dispatch_table(name, dexfile, detectors):
+    """Passos 2 e 3: {opcode: [detectores]} so dos detectores que pediram o loop desta DEX (index -> True).
+    Vazio = nenhum loop de instrucoes nesta DEX."""
+    by_op = {}
+    for det in detectors:
+        if det.index(name, dexfile):
+            for op in det.opcodes:
+                by_op.setdefault(op, []).append(det)
+    return by_op
+
+
+def _scan_instructions(name, dexfile, by_op):
+    """Loop unico de instrucoes da DEX: custo por instrucao = uma consulta ao dicionario `by_op`.
+    -> (metodos com codigo, instrucoes)."""
+    n_methods = n_ins = 0
+    for cls in dexfile.getClasses():
+        desc = js(cls.getType())
+        for method in cls.getMethods():
+            impl = method.getImplementation()
+            if impl is None:
+                continue
+            n_methods += 1
+            n_ins += _scan_method(Site(name, desc, method), impl, by_op)
+    return n_methods, n_ins
+
+
+def _scan_method(site, impl, by_op):
+    n = 0
+    for ins in impl.getInstructions():
+        n += 1
+        for det in by_op.get(ins.getOpcode(), ()):
+            det.on_instruction(site, ins)
+    return n

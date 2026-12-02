@@ -63,33 +63,35 @@ def run(apk_path, sections=DEFAULT, config_path=None, facts_dir=None, out_dir=No
         if on_done:
             on_done(name, doc)
 
-    dex_done = False
-    for name in ALL:
-        if name not in sections:
-            continue
-        if name in DEX:
-            if dex_done:
-                continue
-            dex_done = True
-            started = time.time()
-            try:
-                datas, tools = dex.extract(ctx)
-                err = None
-            except Exception as e:  # o fato registra o erro; o gate trata como ERRO
-                datas, tools, err = {}, [], e
-            for n in DEX:
-                if n in sections:
-                    done(n, datas.get(n), started, tools, err)
-            continue
-        mod = crosscheck if name == "crosscheck" else SIMPLE[name]
+    for step in _steps(sections):
         started = time.time()
-        try:
-            data, tools = mod.extract(ctx)
-            err = None
-        except Exception as e:
-            data, tools, err = None, [], e
-        done(name, data, started, tools, err)
+        datas, tools, err = _extract(step, ctx)
+        for name in _names_of(step, sections):
+            done(name, datas.get(name) if step is dex else datas, started, tools, err)
     return docs
+
+
+def _steps(sections):
+    """Modulos a rodar, na ordem de ALL; os fatos do DEX sao UMA etapa (dex) que gera todos de uma vez."""
+    steps = []
+    for name in ALL:
+        mod = dex if name in DEX else crosscheck if name == "crosscheck" else SIMPLE[name]
+        if name in sections and mod not in steps:
+            steps.append(mod)
+    return steps
+
+
+def _names_of(step, sections):
+    return [n for n in DEX if n in sections] if step is dex else [step.NAME]
+
+
+def _extract(mod, ctx):
+    """-> (dados, ferramentas, excecao ou None). Erro em um fato vira ok=false; o gate trata como ERRO."""
+    try:
+        data, tools = mod.extract(ctx)
+        return data, tools, None
+    except Exception as e:
+        return ({} if mod is dex else None), [], e
 
 
 def _refuse(apk_path, sections, out_dir, err):

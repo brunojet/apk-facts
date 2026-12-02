@@ -70,8 +70,7 @@ def _refused(err):
         print(f"  - {problem}", file=sys.stderr)
 
 
-def main(argv=None):
-    argv = list(sys.argv[1:] if argv is None else argv)
+def _parser():
     p = argparse.ArgumentParser(prog="apk-facts", description="Extrai FATOS de um APK em JSON (sem decisao).",
                                 formatter_class=argparse.RawDescriptionHelpFormatter,
                                 epilog="fatos:\n" + "\n".join(f"  {_cmd(k):<12} {v}" for k, v in FACT_HELP.items()))
@@ -85,25 +84,41 @@ def main(argv=None):
     _add_common(r)
     for name in FACT_HELP:
         sub.add_parser(_cmd(name), help=FACT_HELP[name], add_help=False)
+    return p
+
+
+def _doctor():
+    st = locate.doctor()
+    for k, v in st.items():
+        print(f"{'OK ' if v['ok'] else 'FALTA'} {k:<13} {v['info']}")
+    return 0 if all(v["ok"] for v in st.values()) else 4
+
+
+def _progress(name, doc):
+    print(f"{'ok  ' if doc['ok'] else 'ERRO'} {name:<12} {doc['seconds']}s"
+          + ("" if doc["ok"] else f"  {doc['error']}"), file=sys.stderr)
+
+
+def _run(a):
+    sections = list(a.only or runner.DEFAULT) + (["crosscheck"] if a.crosscheck else [])
+    try:
+        docs = runner.run(a.apk, sections, a.config, out_dir=a.out_dir, on_done=_progress)
+    except PreflightError as e:
+        _refused(e)
+        return 3
+    return 0 if all(d["ok"] for d in docs.values()) else 4
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    p = _parser()
     if argv and argv[0] in {_cmd(n) for n in FACT_HELP}:
-        name = argv[0].replace("-", "_")
-        return _single(name, argv[1:])
+        return _single(argv[0].replace("-", "_"), argv[1:])
     a = p.parse_args(argv)
     if a.cmd == "doctor":
-        st = locate.doctor()
-        for k, v in st.items():
-            print(f"{'OK ' if v['ok'] else 'FALTA'} {k:<13} {v['info']}")
-        return 0 if all(v["ok"] for v in st.values()) else 4
+        return _doctor()
     if a.cmd == "run":
-        sections = list(a.only or runner.DEFAULT) + (["crosscheck"] if a.crosscheck else [])
-        try:
-            docs = runner.run(a.apk, sections, a.config, out_dir=a.out_dir,
-                              on_done=lambda n, d: print(f"{'ok  ' if d['ok'] else 'ERRO'} {n:<12} {d['seconds']}s"
-                                                         + ("" if d["ok"] else f"  {d['error']}"), file=sys.stderr))
-        except PreflightError as e:
-            _refused(e)
-            return 3
-        return 0 if all(d["ok"] for d in docs.values()) else 4
+        return _run(a)
     p.print_help()
     return 3
 

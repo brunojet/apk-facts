@@ -39,22 +39,28 @@ def extract(ctx):
 
 def compare(calls, t_methods, t_prefixes, ref_methods, ref_classes):
     """Compara as chamadas da dexlib2 (`calls`, data do calls.json) com o que o apkanalyzer referencia.
-    t_methods/t_prefixes: alvos de load_targets; ref_methods: {(classe, metodo)}; ref_classes: {classe}."""
+    t_methods/t_prefixes: alvos de load_targets; ref_methods: {(classe, metodo)}; ref_classes: {classe}.
+    Tudo em conjuntos: as diferencas saem por operacao de conjunto, sem busca em lista."""
     want_methods = {(java_name(c), m) for c, ms in t_methods.items() for m in ms}
-    prefixes = [p[1:].replace("/", ".") for p, _ in t_prefixes]
-    referenced_targets = sorted(ref_methods & want_methods)
-    referenced_prefix = sorted(c for c in ref_classes if any(c.startswith(p) for p in prefixes))
-
-    called = {(e["callee_class"], e["callee_method"]) for e in calls["calls"]
-              for t in e["targets"] if t["match"] == "class"}
-    called_prefix = {e["callee_class"] for e in calls["calls"]
-                     for t in e["targets"] if t["match"] == "class_prefix"} & set(referenced_prefix)
-    as_list = lambda s: [{"class": c, "method": m} for c, m in sorted(s)]  # noqa: E731
+    prefixes = tuple(p[1:].replace("/", ".") for p, _ in t_prefixes)
+    referenced = ref_methods & want_methods
+    referenced_prefix = {c for c in ref_classes if c.startswith(prefixes)}
+    called = {(e["callee_class"], e["callee_method"]) for e in _calls_matching(calls, "class")}
+    called_prefix = {e["callee_class"] for e in _calls_matching(calls, "class_prefix")} & referenced_prefix
     return {
-        "referenced_targets": as_list(referenced_targets),
-        "called_targets": as_list(called),
-        "referenced_without_call": as_list(set(referenced_targets) - called),
-        "call_without_reference": as_list(called - set(referenced_targets)),
+        "referenced_targets": _as_list(referenced),
+        "called_targets": _as_list(called),
+        "referenced_without_call": _as_list(referenced - called),
+        "call_without_reference": _as_list(called - referenced),
         "referenced_prefix_classes": len(referenced_prefix),
-        "referenced_prefix_classes_without_call": sorted(set(referenced_prefix) - called_prefix),
+        "referenced_prefix_classes_without_call": sorted(referenced_prefix - called_prefix),
     }
+
+
+def _calls_matching(calls, match):
+    """Entradas do calls.json com pelo menos um alvo casado pelo tipo `match` (class, class_prefix...)."""
+    return [e for e in calls["calls"] if any(t["match"] == match for t in e["targets"])]
+
+
+def _as_list(pairs):
+    return [{"class": c, "method": m} for c, m in sorted(pairs)]

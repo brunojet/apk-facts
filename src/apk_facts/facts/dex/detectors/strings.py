@@ -9,10 +9,13 @@ def string_forms(cfg):
     out = {}
     for group, names in cfg.get("string_targets", {}).items():
         for name in names:
-            slash = name.replace(".", "/")
-            for form in (name, slash, "L" + slash + ";"):
-                out[form] = (group, name)
+            out.update(dict.fromkeys(_spellings(name), (group, name)))
     return out
+
+
+def _spellings(name):
+    slash = name.replace(".", "/")
+    return name, slash, "L" + slash + ";"
 
 
 class Strings(Detector):

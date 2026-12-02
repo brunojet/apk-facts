@@ -27,32 +27,67 @@ def supports_pem(tool):
     return "--print-certs-pem" in (res.stdout + res.stderr)
 
 
+# Cada linha da saida casa com no maximo UMA regra, testadas nesta ordem: (casa?, o que fazer com a linha).
+# "Verifies" / "DOES NOT VERIFY" sao exatas: consulta direta em VERDICT.
+VERDICT = {"Verifies": True, "DOES NOT VERIFY": False}
+
+
+def _scheme(data, m):
+    data["schemes"][m.group(1)] = {"name": m.group(2), "verified": m.group(3) == "true"}
+
+
+def _verified_for(data, m):
+    data["verified_for"][m.group(1)] = m.group(2) == "true"
+
+
+def _signers(data, m):
+    scheme, idx, key, value = m.groups()
+    data["signers"].setdefault((scheme, int(idx or 1)), {})[key] = value
+
+
+def _signer_count(data, ln):
+    data["number_of_signers"] = int(ln.split(": ", 1)[1])
+
+
+def _other(data, ln):
+    k, v = ln.split(": ", 1)
+    data["other"][k] = v
+
+
+RULES = (
+    (lambda ln: ln.startswith("ERROR"), lambda data, ln, m: data["errors"].append(ln)),
+    (lambda ln: ln.startswith("WARNING"), lambda data, ln, m: data["warnings"].append(ln)),
+    (SCHEME.match, lambda data, ln, m: _scheme(data, m)),
+    (FOR.match, lambda data, ln, m: _verified_for(data, m)),
+    (lambda ln: ln.startswith("Number of signers: "), lambda data, ln, m: _signer_count(data, ln)),
+    (SIGNER.match, lambda data, ln, m: _signers(data, m)),
+    (lambda ln: ": " in ln and not ln.startswith("-----"), lambda data, ln, m: _other(data, ln)),
+)
+
+
+def _read_line(data, ln):
+    if ln in VERDICT:
+        data["verifies"] = VERDICT[ln]
+        return
+    for matches, handle in RULES:
+        m = matches(ln)
+        if m:
+            handle(data, ln, m)
+            return
+
+
+def _signer_list(signers):
+    """{(esquema, n): campos} -> lista ordenada por numero do signatario e esquema."""
+    ordered = sorted(signers.items(), key=lambda kv: (kv[0][1], kv[0][0] or ""))
+    return [dict(index=i, **({"scheme": s.lower()} if s else {}), **v) for (s, i), v in ordered]
+
+
 def parse(text):
     data = {"verifies": None, "schemes": {}, "verified_for": {}, "number_of_signers": None,
             "signers": {}, "errors": [], "warnings": [], "other": {}}
-    for ln in (ln.rstrip() for ln in text.splitlines()):
-        if ln == "Verifies":
-            data["verifies"] = True
-        elif ln == "DOES NOT VERIFY":
-            data["verifies"] = False
-        elif ln.startswith("ERROR"):
-            data["errors"].append(ln)
-        elif ln.startswith("WARNING"):
-            data["warnings"].append(ln)
-        elif m := SCHEME.match(ln):
-            data["schemes"][m.group(1)] = {"name": m.group(2), "verified": m.group(3) == "true"}
-        elif m := FOR.match(ln):
-            data["verified_for"][m.group(1)] = m.group(2) == "true"
-        elif ln.startswith("Number of signers: "):
-            data["number_of_signers"] = int(ln.split(": ", 1)[1])
-        elif m := SIGNER.match(ln):
-            scheme, idx, key, value = m.groups()
-            data["signers"].setdefault((scheme, int(idx or 1)), {})[key] = value
-        elif ": " in ln and not ln.startswith("-----"):
-            k, v = ln.split(": ", 1)
-            data["other"][k] = v
-    data["signers"] = [dict(index=i, **({"scheme": s.lower()} if s else {}), **v)
-                       for (s, i), v in sorted(data["signers"].items(), key=lambda kv: (kv[0][1], kv[0][0] or ""))]
+    for ln in text.splitlines():
+        _read_line(data, ln.rstrip())
+    data["signers"] = _signer_list(data["signers"])
     return data
 
 
