@@ -20,8 +20,10 @@ def call(argv):
     return code, out.getvalue(), err.getvalue()
 
 
-def doc(ok=True):
-    return {"ok": ok, "seconds": 0.1, "error": None if ok else "RuntimeError: ruim"}
+def doc(ok=True, issues=()):
+    status = ("partial" if issues else "complete") if ok else "error"
+    return {"ok": ok, "status": status, "issues": list(issues), "seconds": 0.1,
+            "error": None if ok else "RuntimeError: ruim"}
 
 
 class CliCase(unittest.TestCase):
@@ -51,7 +53,9 @@ class TestRun(CliCase):
         out_dir = os.path.join(self.tmp, "out")
         code, _, err = call(["run", self.apk, "--out-dir", out_dir, "--only", "files"])
         self.assertEqual(code, 0)
-        self.assertRegex(err, r"ok\s+files")
+        self.assertRegex(err, r"complete\s+files")
+        with open(os.path.join(out_dir, "run.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["status"], "complete")
         self.assertTrue(os.path.isfile(os.path.join(out_dir, "files.json")))
 
     def test_fact_with_error_exits_4_and_prints_error(self):
@@ -63,6 +67,15 @@ class TestRun(CliCase):
         self.assertEqual(code, 4)
         self.assertIn("RuntimeError: ruim", err)
         self.assertEqual(run.call_args.args[1], list(cli.runner.DEFAULT) + ["crosscheck"])
+
+    def test_partial_exits_5(self):
+        def fake_run(apk, sections, config, out_dir, on_done):
+            on_done("native_libs", doc(issues=[{"item": "lib/x.so"}]))
+            return {"files": doc(), "native_libs": doc(issues=[{"item": "lib/x.so"}])}
+        with mock.patch.object(cli.runner, "run", side_effect=fake_run):
+            code, _, err = call(["run", self.apk, "--out-dir", self.tmp])
+        self.assertEqual(code, 5)
+        self.assertIn("1 item(ns) sem leitura", err)
 
     def test_invalid_input_exits_3_without_tools(self):
         code, _, err = call(["run", os.path.join(self.tmp, "nada.apk"), "--out-dir", self.tmp])

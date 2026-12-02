@@ -103,7 +103,9 @@ Strings do DEX podem ter surrogates soltos (comum em ofuscação). Nesses casos 
 apk_facts/
   cli.py  runner.py
   preflight.py         confere APK, configuração e pasta de saída ANTES de qualquer ferramenta
-  envelope.py          formato do JSON dos fatos + registro das ferramentas + erro estruturado
+  envelope.py          formato do JSON dos fatos + registro das ferramentas + erro estruturado + status
+  runlog.py            run.json: status global da execucao (running ate o fim)
+  output.py            gravacao atomica dos JSON
   facts/               NEGÓCIO: um módulo por fato (o que extrair, limits, montagem do JSON)
     dex/               os 5 fatos do DEX: extract (__init__), regras (detectors/), alvos (targets),
                        processo filho (dexpass)
@@ -128,9 +130,35 @@ security config (`<domain>exemplo.com</domain>`).
 
 ## Envelope de todo JSON
 
-`schema`, `section`, `apk.sha256`, `generated_at`, `seconds`, `tools` (nome, versão, tempo e
-**pico de memória** de cada execução), `limits`, `ok`, `error`, `error_detail` e `data`. Qualquer erro,
-inclusive estouro de heap da JVM, vira `ok=false` com `data=null`, e o gate trata como ERRO.
+`schema` (`apk-facts/4`), `section`, `apk.sha256`, `generated_at`, `seconds`, `tools` (nome, versão, tempo e
+**pico de memória** de cada execução), `limits`, `status`, `ok`, `issues`, `error`, `error_detail` e `data`.
+
+`status` de cada fato (do melhor ao pior):
+
+| status | quer dizer | `ok` | `data` |
+|---|---|---|---|
+| `complete` | rodou inteiro; `count=0` = **não existe** (ex.: APK sem `.so`) | true | sim |
+| `partial` | rodou, mas algum item ficou sem leitura: cada um está em `issues` | true | sim |
+| `error` | o fato falhou (inclusive estouro de heap da JVM); motivo em `error`/`error_detail` | false | null |
+| `refused` | entrada inválida (preflight): nenhuma ferramenta rodou | false | null |
+
+`ok` continua existindo (dados utilizáveis); quem precisa de certeza olha `status`. Cada item de `issues`
+tem `item` (o que não foi lido) e `reason`, por exemplo
+`{"item": "lib/arm64-v8a/libx.so", "tool": "llvm-nm", "reason": "exit_code", "returncode": 1, "stderr_tail": "..."}`.
+Hoje geram `partial`: `native_libs` (llvm com código ≠ 0 ou saída ilegível numa biblioteca) e
+`byte_arrays` (array acima de 1 MB, `reason: "over_limit"`).
+
+### Status global: `run.json`
+Com `--out-dir`, o `run.json` é gravado **no início** com `"status": "running"`, reescrito a cada fato e no
+fim com o status geral (o mais grave entre os fatos) e o `exit_code`. Se o processo morrer no meio, ele
+fica em `running`: a execução está incompleta, sem precisar adivinhar pelos JSON que sobraram.
+```json
+{"schema": "apk-facts/4", "kind": "run", "status": "partial", "exit_code": 5,
+ "apk": {"file": "app.apk", "sha256": "..."}, "config_sha256": "...", "sections": ["files", "..."],
+ "started_at": "...", "finished_at": "...", "seconds": 41.2, "problems": [],
+ "facts": {"native_libs": {"status": "partial", "file": "native_libs.json", "count": 3, "issues": 1,
+                           "seconds": 2.1, "error": null}}}
+```
 
 `error` é uma linha (compatibilidade). `error_detail` é o mesmo erro estruturado:
 - falha de ferramenta: `{"type": "ToolError", "tool", "reason": "exit_code"|"timeout"|"output_limit",
@@ -146,7 +174,8 @@ bomb e tem `AndroidManifest.xml`; a configuração é JSON e os tipos de `call_t
 `APK_FACTS_TIMEOUT` e `APK_FACTS_MAX_OUTPUT_MB` (fatos com ferramenta externa) são válidos; a pasta de saída (e o arquivo de `--out`) aceita escrita; o
 `crosscheck` sozinho acha o `calls.json`, e junto com `calls` tem pasta de saída (lê o `calls.json`
 recém-gerado, nunca um antigo; um `calls.json` gerado com outra configuração é recusado). Se algo falha, nenhuma ferramenta roda: cada fato pedido sai
-com `ok=false` (stage `preflight`), a CLI lista os problemas e sai com código 3.
+com `status=refused` (stage `preflight`), o `run.json` sai `refused` com os `problems`, a CLI lista os
+problemas e sai com código 3.
 
 ## Uso
 
@@ -160,8 +189,9 @@ apk-facts constants app.apk --config minha.json         # constantes das classes
 apk-facts-calls app.apk                                # idem, executável dedicado
 apk-facts crosscheck app.apk --facts-dir fatos/
 ```
-Todos os comandos têm `--help`. Saída: 0 = ok; 4 = algum fato com erro; 3 = erro de uso ou entrada
-inválida (nenhuma ferramenta roda).
+Todos os comandos têm `--help`. Saída (status mais grave): 0 = `complete`; 5 = `partial` (algum item sem
+leitura, ver `issues`); 4 = `error` (algum fato falhou); 3 = `refused`, erro de uso ou entrada inválida
+(nenhuma ferramenta roda).
 
 Em Python: `from apk_facts import run; docs = run("app.apk", ["calls", "signature"], out_dir="fatos/")`.
 

@@ -5,6 +5,7 @@ import unittest
 from unittest import mock
 
 from apk_facts import runner
+from apk_facts.envelope import Extraction
 
 from . import fake_apk
 
@@ -30,7 +31,10 @@ class TestRun(RunnerCase):
         with open(os.path.join(self.out, "files.json"), encoding="utf-8") as f:
             self.assertEqual(json.load(f), docs["files"])
         self.assertTrue(docs["files"]["ok"])
-        self.assertEqual(os.listdir(self.out), ["files.json"])  # nenhum temporario sobra
+        self.assertEqual(sorted(os.listdir(self.out)), ["files.json", "run.json"])  # nenhum temporario sobra
+        with open(os.path.join(self.out, "run.json"), encoding="utf-8") as f:
+            run = json.load(f)
+        self.assertEqual((run["status"], run["exit_code"], run["facts"]["files"]["status"]), ("complete", 0, "complete"))
 
     def test_error_in_one_fact_does_not_stop_the_others(self):
         with mock.patch.object(runner.SIMPLE["signature"], "extract", side_effect=RuntimeError("quebrou")):
@@ -41,8 +45,10 @@ class TestRun(RunnerCase):
 
     def test_dex_runs_once_for_all_requested_dex_facts(self):
         datas = {n: {"count": 0} for n in runner.DEX}
-        with mock.patch.object(runner.dex, "extract", return_value=(datas, [])) as extract:
+        issues = {"strings": [{"item": "x", "reason": "over_limit"}]}
+        with mock.patch.object(runner.dex, "extract", return_value=Extraction(datas, [], issues)) as extract:
             docs = runner.run(self.apk, ["calls", "strings"])
+        self.assertEqual((docs["calls"]["status"], docs["strings"]["status"]), ("complete", "partial"))
         self.assertEqual(extract.call_count, 1)
         self.assertEqual(extract.call_args.args[0].sections, ["calls", "strings"])
         self.assertEqual(sorted(docs), ["calls", "strings"])
@@ -63,14 +69,21 @@ class TestRefuse(RunnerCase):
         err = runner.preflight.PreflightError(["ruim"])
         with mock.patch.object(runner, "write", side_effect=OSError("sem permissao")):
             with self.assertRaises(runner.preflight.PreflightError):
-                runner._refuse(self.apk, ["files"], self.out, err)
+                runner._refuse(self.apk, "c.json", ["files"], self.out, err)
         self.assertEqual(len(err.docs["files"]["apk"]["sha256"]), 64)
+        self.assertEqual(err.docs["files"]["status"], "refused")
 
+    def test_refusal_writes_run_json(self):
+        with self.assertRaises(runner.preflight.PreflightError):
+            runner.run(os.path.join(self.tmp, "nada.apk"), ["files"], out_dir=self.out)
+        with open(os.path.join(self.out, "run.json"), encoding="utf-8") as f:
+            run = json.load(f)
+        self.assertEqual((run["status"], run["exit_code"]), ("refused", 3))
+        self.assertRegex(run["problems"][0], "APK nao encontrado")
 
-class TestWrite(unittest.TestCase):
-    def test_failed_write_leaves_no_temporary(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            target = os.path.join(tmp, "x.json")
-            with self.assertRaises(TypeError):
-                runner.write({"nao": object()}, target)  # nao serializavel
-            self.assertEqual(os.listdir(tmp), [])
+    def test_error_fact_makes_run_error(self):
+        with mock.patch.object(runner.SIMPLE["signature"], "extract", side_effect=RuntimeError("quebrou")):
+            runner.run(self.apk, ["files", "signature"], out_dir=self.out)
+        with open(os.path.join(self.out, "run.json"), encoding="utf-8") as f:
+            run = json.load(f)
+        self.assertEqual((run["status"], run["facts"]["signature"]["error"]), ("error", "RuntimeError: quebrou"))

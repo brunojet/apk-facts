@@ -22,3 +22,23 @@ class TestEnvelope(unittest.TestCase):
     def test_generic_exception(self):
         self.assertEqual(envelope.error_detail(ValueError("ruim")),
                          {"type": "ValueError", "message": "ruim", "stage": "extract"})
+
+
+class TestStatus(unittest.TestCase):
+    def doc(self, **kw):
+        return envelope.envelope("native_libs", "a.apk", "00", {"count": 0}, time.time(), **kw)
+
+    def test_each_status(self):
+        self.assertEqual(self.doc()["status"], "complete")
+        partial = self.doc(issues=[{"item": "lib/x.so", "reason": "exit_code"}])
+        self.assertEqual((partial["status"], partial["ok"], len(partial["issues"])), ("partial", True, 1))
+        error = self.doc(error="X: y", detail={"stage": "extract"}, issues=[{"item": "z"}])
+        self.assertEqual((error["status"], error["ok"], error["issues"]), ("error", False, []))
+        self.assertEqual(self.doc(error="P", detail={"stage": "preflight"})["status"], "refused")
+        self.assertEqual(self.doc()["schema"], "apk-facts/4")
+
+    def test_worst_and_exit_codes(self):
+        self.assertEqual(envelope.worst(["complete", "partial", "complete"]), "partial")
+        self.assertEqual(envelope.worst(["partial", "error"]), "error")
+        self.assertEqual(envelope.worst([]), "complete")
+        self.assertEqual([envelope.EXIT_CODES[s] for s in envelope.STATUSES], [0, 5, 4, 3])

@@ -60,7 +60,7 @@ class TestSamples(unittest.TestCase):
         for apk, docs in self.docs.items():
             for name, d in docs.items():
                 self.assertTrue(d["ok"], f"{apk} {name}: {d['error']}")
-                self.assertEqual(d["schema"], "apk-facts/3")
+                self.assertEqual((d["schema"], d["status"]), ("apk-facts/4", "complete"))
                 self.assertEqual(d["section"], name)
                 json.dumps(d)
 

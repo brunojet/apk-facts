@@ -10,6 +10,7 @@ ficam fora de tools, ex.: apk_facts/facts/dex/detectors/). O motor chama os dete
      on_instruction(site, ins)    so as instrucoes com opcode em `opcodes`, dos detectores que pediram
   4. dex_stats(dex) -> dict       numeros do detector sobre a DEX (entram em `stats`)
   5. result() -> dict             {chave do JSON: valor}
+     issues() -> list             itens que o detector nao conseguiu ler (vazio = leu tudo)
 
 O loop de instrucoes acontece UMA vez por DEX para todos os detectores, e so se algum pediu (passo 2).
 """
@@ -33,6 +34,9 @@ class Detector:
 
     def result(self):
         return {}
+
+    def issues(self):
+        return []
 
 
 def js(obj):

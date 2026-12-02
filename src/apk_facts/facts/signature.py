@@ -5,7 +5,7 @@ validade, algoritmos e fingerprints.
 Codigo de saida != 0 do apksigner e o fato "nao verifica" (verifies=false), nao erro da extracao. Sem
 resultado nenhum (nem "Verifies" nem "DOES NOT VERIFY") e erro. O texto bruto vai junto como evidencia.
 Validade vencida ou chave fraca NAO sao julgadas aqui: so os valores; quem decide e o gate."""
-from ..envelope import tool_record
+from ..envelope import Extraction, tool_record
 from ..tools import x509
 from ..tools.android import apksigner, locate
 from ..tools.android.locate import Tool
@@ -47,4 +47,4 @@ def extract(ctx):
     tools = [tool_record(tool, v.run)]
     if data["certificates"] is not None:
         tools.append(tool_record(Tool("x509", [], x509.VERSION)))
-    return data, tools
+    return Extraction(data, tools)

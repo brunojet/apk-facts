@@ -91,3 +91,8 @@ class TestArrayBytes(unittest.TestCase):
         ins = Obj(arrayElements=JList([104, -1, 0]))
         self.assertEqual(array_bytes(ins, 3), b"h\xff\x00")
         self.assertIsNone(array_bytes(ins, 2))
+
+
+class TestDefaultIssues(unittest.TestCase):
+    def test_detector_reads_everything_by_default(self):
+        self.assertEqual(Detector().issues(), [])

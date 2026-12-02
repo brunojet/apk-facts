@@ -10,7 +10,7 @@ import hashlib
 import json
 import os
 
-from ...envelope import tool_record
+from ...envelope import Extraction, tool_record
 from ...tools.android import locate
 from ...tools.dexlib2 import client
 
@@ -22,7 +22,8 @@ LIMITS = {
     "classes": ["somente classes definidas nos DEX do APK; classes do Android/Java nao estao na tabela"],
     "byte_arrays": ["somente arrays fill-array-data de 1 byte cujo conteudo, lido como texto, contem http:// "
                     "ou https://; bytes cifrados/ofuscados nao aparecem: ausencia nao prova nada",
-                    "arrays com mais de 1 MB nao sao lidos (contados em dex_stats[].byte_arrays_over_limit)"],
+                    "arrays com mais de 1 MB nao sao lidos: cada um vira issue (status partial) e e contado "
+                    "em dex_stats[].byte_arrays_over_limit"],
     "strings": ["somente const-string IGUAL ao nome de uma classe-alvo (a.b.C, a/b/C ou La/b/C;); "
                 "nome cifrado, montado por partes ou ofuscado nao aparece: ausencia nao prova nada"],
     "constants": ["somente campos static final com valor inicial gravado no DEX, em classes dos prefixos de "
@@ -37,7 +38,7 @@ def requested(sections):
 
 
 def extract(ctx):
-    """-> {fato: data} dos fatos do DEX pedidos, tools. O filho so monta os detectores desses fatos: sem
+    """-> Extraction com data e issues por fato ({fato: ...}) dos fatos do DEX pedidos. O filho so monta os detectores desses fatos: sem
     byte_arrays, por exemplo, a DEX so entra no loop de instrucoes se calls/strings acharem alvo na tabela."""
     names = requested(ctx.sections)
     raw, tool, res, jars, config_raw = client.run(DEXPASS, ctx.apk_path, ctx.config_path,
@@ -45,7 +46,7 @@ def extract(ctx):
     rec = tool_record(tool, res)
     rec["jars"] = [os.path.basename(j) for j in jars]
     rec["jvm_xmx"] = locate.jvm_xmx()
-    return assemble(raw, config_raw), [rec]
+    return Extraction(assemble(raw, config_raw), [rec], raw.get("issues", {}))
 
 
 # fato -> chave da lista no `data` do fato

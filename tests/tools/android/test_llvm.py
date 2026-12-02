@@ -43,3 +43,7 @@ class TestRun(unittest.TestCase):
             self.assertIsNone(llvm.readelf(tool, "x.so").elf)
         tool = fake_tool.make("llvm-readelf", [{"stdout": '{"FileSummary": {}}'}])
         self.assertEqual(llvm.readelf(tool, "x.so").elf, {"FileSummary": {}, "NeededLibraries": []})
+
+    def test_nm_keeps_stderr_tail(self):
+        tool = fake_tool.make("llvm-nm", [{"stdout": "", "stderr": "nm: erro", "code": 1}])
+        self.assertEqual((llvm.nm(tool, "x.so").stderr, llvm.nm(tool, "x.so").exit_code), ("nm: erro", 1))

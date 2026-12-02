@@ -19,6 +19,7 @@ class ByteArrays(Detector):
         self.hex_max = int(cfg.get("byte_arrays", {}).get("hex_max_bytes", 4096))
         self.arrays = []
         self._over_limit = {}
+        self._issues = []
 
     def index(self, dex, dexfile):
         return True
@@ -29,6 +30,9 @@ class ByteArrays(Detector):
         raw = array_bytes(ins, MAX_ARRAY_BYTES)
         if raw is None:
             self._over_limit[site.dex] = self._over_limit.get(site.dex, 0) + 1
+            self._issues.append({"item": f"{site.dex} {java_name(site.class_desc)}.{site.method_name}",
+                                 "reason": "over_limit", "length": int(ins.getArrayElements().size()),
+                                 "limit": MAX_ARRAY_BYTES})
             return
         urls = [u.decode("ascii") for u in URL.findall(raw)]
         if urls:
@@ -39,6 +43,9 @@ class ByteArrays(Detector):
 
     def dex_stats(self, dex):
         return {"byte_arrays_over_limit": self._over_limit.get(dex, 0)}
+
+    def issues(self):
+        return self._issues
 
     def result(self):
         return {"byte_arrays": self.arrays}

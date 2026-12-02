@@ -72,7 +72,8 @@ class TestExtract(unittest.TestCase):
                         "data": {"calls": [call("dalvik.system.DexClassLoader", "<init>", "class")],
                                  "observed_targets": {"config_sha256": cfg_sha}}})
             with mock.patch.object(crosscheck.locate, "apkanalyzer", return_value=tool):
-                data, tools = crosscheck.extract(Context("a.apk", "00", cfg, tmp))
+                res = crosscheck.extract(Context("a.apk", "00", cfg, tmp))
+        data, tools = res.data, res.tools
         self.assertEqual((data["referenced_without_call"], data["call_without_reference"]), ([], []))
         self.assertEqual(tools[0]["name"], "apkanalyzer")
 

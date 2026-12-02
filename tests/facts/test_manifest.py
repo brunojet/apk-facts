@@ -40,7 +40,8 @@ class TestExtract(unittest.TestCase):
         xml = '<manifest package="a.b"><application/>\x01</manifest>'
         tool = fake_tool.make("apkanalyzer", [{"when": "manifest print", "stdout": xml}])
         with mock.patch.object(manifest.locate, "apkanalyzer", return_value=tool):
-            data, tools = manifest.extract(Context("a.apk", "00", "cfg.json"))
+            res = manifest.extract(Context("a.apk", "00", "cfg.json"))
+        data, tools = res.data, res.tools
         self.assertEqual(data["summary"]["package"], "a.b")
         self.assertEqual(data["invalid_xml_chars_replaced"], 1)
         self.assertEqual(data["tree"]["tag"], "manifest")

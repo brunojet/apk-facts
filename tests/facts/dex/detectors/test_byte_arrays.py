@@ -34,4 +34,6 @@ class TestByteArrays(unittest.TestCase):
             d.on_instruction(site(), _payload(list(b"http://a.b")))  # acima do limite de tamanho
         self.assertEqual((d.dex_stats("classes.dex"), d.dex_stats("classes2.dex")),
                          ({"byte_arrays_over_limit": 1}, {"byte_arrays_over_limit": 0}))
+        [issue] = d.issues()
+        self.assertEqual((issue["reason"], issue["length"], issue["limit"]), ("over_limit", 10, 4))
         self.assertEqual(d.result()["byte_arrays"], [])

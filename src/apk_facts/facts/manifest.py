@@ -2,7 +2,7 @@
 
 Parse seguro e conversao ficam em tools.xmltree. Aqui so ha o `summary`: leituras diretas de
 atributos, com o valor bruto; atributo ausente = null (nenhum valor padrao e deduzido)."""
-from ..envelope import tool_record
+from ..envelope import Extraction, tool_record
 from ..tools import xmltree
 from ..tools.android import apkanalyzer, locate
 from ..tools.xmltree import attr
@@ -48,5 +48,5 @@ def extract(ctx):
     tool = locate.apkanalyzer()
     res = apkanalyzer.manifest_print(tool, ctx.apk_path)
     root, report = xmltree.parse(res.stdout)
-    return {"summary": _summary(root), "tree": xmltree.to_tree(root),
-            "invalid_xml_chars_replaced": report["invalid_chars_replaced"]}, [tool_record(tool, res)]
+    return Extraction({"summary": _summary(root), "tree": xmltree.to_tree(root),
+                       "invalid_xml_chars_replaced": report["invalid_chars_replaced"]}, [tool_record(tool, res)])

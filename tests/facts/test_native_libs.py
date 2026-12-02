@@ -35,9 +35,23 @@ class TestNativeLibs(unittest.TestCase):
             apk = fake_apk.make(os.path.join(tmp, "a.apk"))
             with mock.patch.object(native_libs.locate, "llvm_readelf", return_value=readelf), \
                     mock.patch.object(native_libs.locate, "llvm_nm", return_value=nm):
-                data, tools = native_libs.extract(Context(apk, "00", "cfg.json"))
+                res = native_libs.extract(Context(apk, "00", "cfg.json"))
+        data, tools = res.data, res.tools
+        self.assertEqual(res.issues, [])  # readelf e nm leram tudo
         self.assertEqual(data["count"], 1)
         lib = data["libraries"][0]
         self.assertEqual((lib["name"], lib["readelf"]["NeededLibraries"]), ("lib/arm64-v8a/libx.so", ["libc.so"]))
         self.assertEqual(lib["symbols"]["jni_exports"], ["JNI_OnLoad"])
         self.assertEqual([(t["name"], t["runs"]) for t in tools], [("llvm-readelf", 2), ("llvm-nm", 1)])
+
+
+class TestIssues(unittest.TestCase):
+    def test_each_failed_tool_is_an_issue(self):
+        ok_elf = llvm.ReadElf({"FileSummary": {}}, 0, None, [])
+        ok_nm = llvm.Nm([], [], 0, None)
+        self.assertEqual(native_libs.library_issues("lib/x.so", ok_elf, ok_nm), [])
+        bad = native_libs.library_issues("lib/x.so", llvm.ReadElf(None, 0, None, []), llvm.Nm([], [], 2, None, "boom"))
+        self.assertEqual(bad, [
+            {"item": "lib/x.so", "tool": "llvm-readelf", "reason": "unreadable_output", "returncode": 0,
+             "stderr_tail": None},
+            {"item": "lib/x.so", "tool": "llvm-nm", "reason": "exit_code", "returncode": 2, "stderr_tail": "boom"}])

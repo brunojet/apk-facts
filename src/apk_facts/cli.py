@@ -5,14 +5,15 @@
   apk-facts <fato> APK [--out ARQ]                   um fato (saida padrao: stdout)
   apk-facts-<fato> APK [--out ARQ]                   idem, executavel dedicado
 
-Codigos de saida: 0 = fatos gerados sem erro; 4 = algum fato saiu com erro (ok=false);
-3 = erro de uso ou entrada invalida (APK, configuracao, pasta de saida): nenhuma ferramenta roda.
+Codigos de saida (status mais grave entre os fatos): 0 = complete; 5 = partial (algum item sem leitura, ver
+`issues`); 4 = error (algum fato falhou); 3 = refused, erro de uso ou entrada invalida: nenhuma ferramenta roda.
 """
 import argparse
 import json
 import sys
 
 from . import runner
+from .envelope import EXIT_CODES, worst
 from .preflight import PreflightError
 from .tools.android import locate
 
@@ -64,7 +65,7 @@ def _single(name, argv=None, prog=None):
             pass  # --out sem escrita ja esta entre os problemas
         return 3
     _emit(docs[name], a.out)
-    return 0 if docs[name]["ok"] else 4
+    return EXIT_CODES[docs[name]["status"]]
 
 
 def _refused(err):
@@ -98,8 +99,8 @@ def _doctor():
 
 
 def _progress(name, doc):
-    print(f"{'ok  ' if doc['ok'] else 'ERRO'} {name:<12} {doc['seconds']}s"
-          + ("" if doc["ok"] else f"  {doc['error']}"), file=sys.stderr)
+    detail = f"  {doc['error']}" if doc["error"] else f"  {len(doc['issues'])} item(ns) sem leitura" if doc["issues"] else ""
+    print(f"{doc['status']:<8} {name:<12} {doc['seconds']}s{detail}", file=sys.stderr)
 
 
 def _run(a):
@@ -109,7 +110,7 @@ def _run(a):
     except PreflightError as e:
         _refused(e)
         return 3
-    return 0 if all(d["ok"] for d in docs.values()) else 4
+    return EXIT_CODES[worst(d["status"] for d in docs.values())]
 
 
 def main(argv=None):

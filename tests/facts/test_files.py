@@ -13,7 +13,9 @@ class TestFiles(unittest.TestCase):
     def test_extract(self):
         with tempfile.TemporaryDirectory() as tmp:
             apk = fake_apk.make(os.path.join(tmp, "a.apk"), {"assets/x.txt": b"ola"})
-            data, tools = files.extract(Context(apk, "00", "cfg.json"))
+            res = files.extract(Context(apk, "00", "cfg.json"))
+        data, tools = res.data, res.tools
+        self.assertEqual(res.issues, [])
         by_name = {e["name"]: e for e in data["entries"]}
         self.assertEqual(tools, [])
         self.assertEqual(data["count"], 4)

@@ -24,6 +24,7 @@ class Nm:
     imported: list    # simbolos importados (tipo U), sem repeticao, ordenados
     exit_code: int
     run: object
+    stderr: object = None  # ultimos 500 caracteres, ou None
 
 
 def needed_libs(text):
@@ -76,4 +77,4 @@ def parse_nm(text):
 def nm(tool, path):
     res = process.run(tool, ["-D", "--format=posix", path], check=False)
     defined, imported = parse_nm(res.stdout)
-    return Nm(defined, imported, res.returncode, res)
+    return Nm(defined, imported, res.returncode, res, res.stderr.strip()[-500:] or None)

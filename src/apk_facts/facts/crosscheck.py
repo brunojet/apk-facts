@@ -9,7 +9,7 @@ import json
 import os
 
 from .dex.targets import java_name, load_targets
-from ..envelope import tool_record
+from ..envelope import Extraction, tool_record
 from ..tools.android import apkanalyzer, locate
 
 NAME = "crosscheck"
@@ -40,7 +40,7 @@ def extract(ctx):
     t_methods, t_prefixes, _ = load_targets(json.loads(config_raw))
     tool = locate.apkanalyzer()
     ref_methods, ref_classes, res = apkanalyzer.dex_packages(tool, ctx.apk_path)
-    return compare(calls, t_methods, t_prefixes, ref_methods, ref_classes), [tool_record(tool, res)]
+    return Extraction(compare(calls, t_methods, t_prefixes, ref_methods, ref_classes), [tool_record(tool, res)])
 
 
 def compare(calls, t_methods, t_prefixes, ref_methods, ref_classes):

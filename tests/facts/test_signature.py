@@ -46,7 +46,8 @@ class TestExtract(unittest.TestCase):
     def run_with(self, rules):
         tool = fake_tool.make("apksigner", rules)
         with mock.patch.object(signature.locate, "apksigner", return_value=tool):
-            return signature.extract(Context("a.apk", "00", "cfg.json"))
+            res = signature.extract(Context("a.apk", "00", "cfg.json"))
+        return res.data, res.tools
 
     def test_with_pem_adds_x509_record(self):
         pem, _ = make("A")

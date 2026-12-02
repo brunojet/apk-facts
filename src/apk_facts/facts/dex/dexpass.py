@@ -29,6 +29,7 @@ def collect(dets, stats, lossy_text):
     out = {}
     for d in dets:
         out.update(d.result())
+    out["issues"] = {d.NAME: d.issues() for d in dets if d.issues()}
     out["stats"] = stats
     out["lossy_text"] = lossy_text
     return out

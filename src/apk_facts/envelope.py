@@ -1,8 +1,32 @@
-"""Envelope comum de todo JSON de fatos e o registro das ferramentas usadas. Sem regra de negocio."""
+"""Envelope comum de todo JSON de fatos, o registro das ferramentas usadas e o status. Sem regra de negocio.
+
+Status de um fato (do melhor ao pior):
+  complete  rodou inteiro; count=0 quer dizer "nao existe" (ex.: APK sem .so)
+  partial   rodou, mas algum item ficou sem leitura: cada um esta em `issues`
+  error     o fato falhou (data=null); o motivo esta em error/error_detail
+  refused   entrada invalida (preflight): nenhuma ferramenta rodou
+"""
 import os
 import time
+from dataclasses import dataclass, field
 
-SCHEMA = "apk-facts/3"
+SCHEMA = "apk-facts/4"
+STATUSES = ("complete", "partial", "error", "refused")
+EXIT_CODES = {"complete": 0, "partial": 5, "error": 4, "refused": 3}
+
+
+@dataclass
+class Extraction:
+    """O que um fato devolve: data, registros das ferramentas e os itens que ficaram sem leitura.
+    Cada issue e um dict com pelo menos "item" (o que nao foi lido) e "reason" (por que)."""
+    data: object
+    tools: list = field(default_factory=list)
+    issues: list = field(default_factory=list)
+
+
+def worst(statuses):
+    """Status mais grave da lista (lista vazia = complete)."""
+    return max(statuses, key=STATUSES.index, default="complete")
 
 
 def tool_record(tool, result=None):
@@ -31,9 +55,17 @@ def error_detail(exc, stage="extract"):
     return dict(detail, stage=stage)
 
 
-def envelope(section, apk_path, apk_sha256, data, started, error=None, tools=None, limits=None, detail=None):
+def fact_status(error, detail, issues):
+    if error is not None:
+        return "refused" if (detail or {}).get("stage") == "preflight" else "error"
+    return "partial" if issues else "complete"
+
+
+def envelope(section, apk_path, apk_sha256, data, started, error=None, tools=None, limits=None, detail=None,
+             issues=None):
     """O consumidor confere schema, secao e sha256 do APK antes de usar os dados.
-    `limits` descreve o que o fato NAO cobre (ex.: so chamadas diretas).
+    `limits` descreve o que o fato NAO cobre (ex.: so chamadas diretas); `issues`, o que ficou sem leitura
+    nesta execucao. `ok` = data utilizavel (complete ou partial); `status` diz se esta completo.
     `error` e uma linha (compatibilidade); `error_detail` e o mesmo erro estruturado (error_detail())."""
     return {
         "schema": SCHEMA,
@@ -43,7 +75,9 @@ def envelope(section, apk_path, apk_sha256, data, started, error=None, tools=Non
         "seconds": round(time.time() - started, 2),
         "tools": tools or [],
         "limits": limits or [],
+        "status": fact_status(error, detail, issues),
         "ok": error is None,
+        "issues": (issues or []) if error is None else [],
         "error": error,
         "error_detail": detail if error is not None else None,
         "data": data if error is None else None,

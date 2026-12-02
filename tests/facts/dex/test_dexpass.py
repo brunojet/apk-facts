@@ -8,18 +8,22 @@ from apk_facts.facts.dex import dexpass
 
 
 class Det:
-    def __init__(self, key):
-        self.key = key
+    def __init__(self, key, issues=()):
+        self.key = self.NAME = key
+        self._issues = list(issues)
 
     def result(self):
         return {self.key: [self.key]}
 
+    def issues(self):
+        return self._issues
+
 
 class TestDexpass(unittest.TestCase):
     def test_collect(self):
-        out = dexpass.collect([Det("calls"), Det("classes")], [{"dex": "classes.dex"}], 3)
+        out = dexpass.collect([Det("calls"), Det("classes", [{"item": "x"}])], [{"dex": "classes.dex"}], 3)
         self.assertEqual(out, {"calls": ["calls"], "classes": ["classes"], "stats": [{"dex": "classes.dex"}],
-                               "lossy_text": 3})
+                               "lossy_text": 3, "issues": {"classes": [{"item": "x"}]}})
 
     def test_scan_wires_jvm_detectors_and_engine(self):
         dexes = [("classes.dex", object())]

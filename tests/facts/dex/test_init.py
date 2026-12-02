@@ -12,7 +12,8 @@ from apk_facts.tools import process
 from apk_facts.tools.android.locate import Tool
 
 RAW = {"calls": [1], "classes": [1, 2], "byte_arrays": [], "strings": [], "constants": [3],
-       "stats": [{"dex": "classes.dex"}], "lossy_text": 2}
+       "stats": [{"dex": "classes.dex"}], "lossy_text": 2,
+       "issues": {"byte_arrays": [{"item": "classes.dex a.B.c", "reason": "over_limit"}]}}
 
 
 class TestAssemble(unittest.TestCase):
@@ -43,9 +44,11 @@ class TestExtract(unittest.TestCase):
                 f.write("{}")
             used = b'{"api_level": 30}'
             with mock.patch.object(dex.client, "run", return_value=(RAW, tool, res, jars, used)) as run:
-                datas, tools = dex.extract(Context("a.apk", "00", cfg))
+                res = dex.extract(Context("a.apk", "00", cfg))
+        datas, tools = res.data, res.tools
         self.assertEqual(run.call_args.args, (dex.DEXPASS, "a.apk", cfg, ["--only", ",".join(dex.NAMES)]))
         self.assertEqual(datas["calls"]["count"], 1)
+        self.assertEqual(res.issues, RAW["issues"])
         # config_sha256 e o da copia que o filho usou, nao o do arquivo (que pode ter mudado)
         self.assertEqual(datas["calls"]["observed_targets"]["config_sha256"], hashlib.sha256(used).hexdigest())
         self.assertEqual((tools[0]["jars"], tools[0]["peak_rss_mb"]), (["smali-dexlib2-3.0.9.jar"], 200))
