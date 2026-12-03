@@ -297,7 +297,7 @@ do Android SDK (não são pacotes Python).
 
 ### Esteira (`.github/workflows/ci.yml`)
 Roda em push para `feature/**` e para `main`, e em PR para `main`:
-1. testes no Linux (Python 3.9 e 3.12) e no Windows (3.12);
+1. testes no Linux (Python 3.10 e 3.12) e no Windows (3.12);
 2. cobertura dos três juntada (`coverage combine`), mínimo de 90%: o `_posix.py` entra pelo Linux e o
    `_windows.py` pelo Windows;
 3. ruff, bandit e pip-audit;

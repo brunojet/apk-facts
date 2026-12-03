@@ -28,7 +28,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {os: ubuntu-latest, python: "3.9"}   # menor versao suportada (requires-python)
+          - {os: ubuntu-latest, python: "3.10"}  # menor versao suportada (requires-python)
           - {os: ubuntu-latest, python: "3.12"}
           - {os: windows-latest, python: "3.12"}
     steps:

@@ -196,8 +196,12 @@ def _llvm(name):
     raise ToolNotFound(f"{name} nao encontrado (ANDROID_NDK_HOME ou PATH)")
 
 
-def _system_llvm(name, base="/usr/lib"):
-    """<base>/llvm-<N>/bin/<name> da maior versao N (pacotes llvm-N do Linux), ou None."""
+SYSTEM_LLVM = "/usr/lib"  # onde os pacotes llvm-N do Linux instalam (<pasta>/llvm-<N>/bin)
+
+
+def _system_llvm(name, base=None):
+    """<base>/llvm-<N>/bin/<name> da maior versao N (pacotes llvm-N do Linux), ou None. base: SYSTEM_LLVM."""
+    base = base or SYSTEM_LLVM
     hits = [d for d in glob.glob(os.path.join(base, "llvm-*")) if os.path.isfile(os.path.join(d, "bin", name))]
     newest = _highest(hits)
     return os.path.join(newest, "bin", name) if newest else None

@@ -82,6 +82,10 @@ class LocateCase(unittest.TestCase):
             p = mock.patch.object(locate.shutil, name, return_value=None)
             self.which = p.start()
             self.addCleanup(p.stop)
+        # o LLVM instalado na maquina (ex.: runner do GitHub) nao pode entrar nos testes
+        p = mock.patch.object(locate, "SYSTEM_LLVM", os.path.join(self.root, "sem-llvm"))
+        p.start()
+        self.addCleanup(p.stop)
 
     def env(self, **kw):
         os.environ.update(kw)

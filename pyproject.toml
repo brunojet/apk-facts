@@ -7,7 +7,7 @@ name = "apk-facts"
 version = "1.0.0"
 description = "Extrai fatos de APKs em JSON usando ferramentas oficiais do Android SDK (sem decisao)"
 license = { text = "MIT" }
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = ["JPype1>=1.5", "cryptography>=42"]
 
 [project.scripts]
@@ -37,13 +37,13 @@ dev = ["coverage[toml]>=7.10", "ruff>=0.8", "bandit[toml]>=1.8", "pip-audit>=2.7
 #   bandit -c pyproject.toml -r src SAST: cada achado traz o CWE
 #   pip-audit .                     SCA: CVEs conhecidos nas dependencias (precisa de internet)
 [tool.ruff]
-target-version = "py39"
+target-version = "py310"
 line-length = 120
 
 [tool.ruff.lint]
 # E/W estilo, F erros, I imports, B bugs comuns, UP modernizacao, S seguranca (regras do bandit), SIM simplificacao
 select = ["E", "W", "F", "I", "B", "UP", "S", "SIM"]
-# SIM117 (juntar `with` aninhados): o Python 3.9 nao tem `with (a, b):`; aninhado le melhor que uma linha enorme
+# SIM117 (juntar `with` aninhados): nos testes, o aninhado deixa claro o escopo de cada contexto (ex.: assertRaises)
 ignore = ["SIM117"]
 
 [tool.ruff.lint.per-file-ignores]

@@ -27,7 +27,7 @@ def to_tree(root, ns=NAMESPACES):
         kids = [_node(c, ns) for c in el]
         if kids:
             node["children"] = kids
-            stack.extend(zip(el, kids))
+            stack.extend(zip(el, kids, strict=True))  # kids vem de el: mesmo tamanho
     return out
 
 
