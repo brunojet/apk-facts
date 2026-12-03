@@ -4,9 +4,14 @@ import os
 import tempfile
 import time
 import unittest
+from unittest import mock
 
-from apk_facts import runlog
+from apk_facts import __version__, runlog
 from apk_facts.envelope import envelope
+
+
+def _summary(doc):
+    return runlog._fact_summary(doc)
 
 
 def fact(name, **kw):
@@ -41,3 +46,20 @@ class TestRunLog(unittest.TestCase):
         runlog.RunLog(self.dir, "a.apk", None, None, ["files"]).finish("refused", ["APK nao encontrado"])
         self.assertEqual((self.read()["status"], self.read()["problems"]), ("refused", ["APK nao encontrado"]))
         self.assertEqual(runlog.RunLog(None, "a.apk", "00", None, []).finish(), "complete")  # sem pasta: nada gravado
+
+    def test_generator_and_config_of_each_dex_fact(self):
+        log = runlog.RunLog(self.dir, "a.apk", "00", "cc", ["calls"])
+        doc = envelope("calls", "a.apk", "00", {"count": 0, "observed_targets": {"config_sha256": "congelada"}},
+                       time.time())
+        log.add(doc)
+        run = self.read()
+        self.assertEqual(run["generator"], {"name": "apk-facts", "version": __version__})
+        self.assertEqual(run["facts"]["calls"]["config_sha256"], "congelada")  # copia que o filho leu
+        self.assertNotIn("config_sha256", _summary(fact("files")))
+
+    def test_run_json_write_failure_does_not_stop_the_run(self):
+        log = runlog.RunLog(self.dir, "a.apk", "00", None, ["files"])
+        with mock.patch.object(runlog, "write", side_effect=OSError("disco cheio")):
+            log.add(fact("files"))
+            self.assertEqual(log.finish(), "complete")
+        self.assertEqual(log.save_error, "OSError: disco cheio")

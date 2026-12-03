@@ -64,6 +64,31 @@ class TestRun(RunnerCase):
         self.assertEqual(runner._limits("files"), [])
 
 
+class TestWriteFailure(RunnerCase):
+    def test_write_error_becomes_error_fact_and_run_goes_on(self):
+        real = runner.write
+
+        def write(doc, path):
+            if path.endswith("files.json"):
+                raise OSError("disco cheio")
+            real(doc, path)
+        with mock.patch.object(runner, "write", side_effect=write):
+            docs = runner.run(self.apk, ["files", "signature"], out_dir=self.out)
+        self.assertEqual((docs["files"]["status"], docs["files"]["error_detail"]["stage"]), ("error", "write"))
+        self.assertEqual(docs["files"]["error"], "OSError: disco cheio")
+        self.assertIn("signature", docs)  # os outros fatos seguem
+        with open(os.path.join(self.out, "run.json"), encoding="utf-8") as f:
+            run = json.load(f)
+        self.assertEqual((run["status"], run["exit_code"]), ("error", 4))  # nao fica em "running"
+
+    def test_stale_temporaries_are_cleaned_at_start(self):
+        stale = os.path.join(self.out, ".apkfacts-morto")
+        os.makedirs(stale)
+        os.utime(stale, (0, 0))
+        runner.run(self.apk, ["files"], out_dir=self.out)
+        self.assertFalse(os.path.exists(stale))
+
+
 class TestRefuse(RunnerCase):
     def test_out_dir_not_writable_still_raises(self):
         err = runner.preflight.PreflightError(["ruim"])

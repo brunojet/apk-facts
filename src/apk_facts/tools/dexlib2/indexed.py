@@ -18,6 +18,8 @@ class TableIndexed(Detector, ABC):
     STAT_KEY = None
 
     def __init__(self):
+        if not self.STAT_KEY:
+            raise TypeError(f"{type(self).__name__} precisa definir STAT_KEY (nome do numero em dex_stats)")
         self.wanted = {}
         self._in_table = {}
 

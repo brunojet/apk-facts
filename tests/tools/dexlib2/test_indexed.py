@@ -18,6 +18,13 @@ class TestTableIndexed(unittest.TestCase):
         with self.assertRaises(TypeError):
             TableIndexed()  # abstrata: sem find_in_table
 
+    def test_subclass_must_name_its_stat(self):
+        class NoStat(TableIndexed):
+            def find_in_table(self, dexfile):
+                return {}
+        with self.assertRaisesRegex(TypeError, "STAT_KEY"):
+            NoStat()
+
     def test_index_keeps_wanted_of_current_dex_and_counts(self):
         d = Words()
         self.assertTrue(d.index("classes.dex", ["ab", "ac", "b"]))

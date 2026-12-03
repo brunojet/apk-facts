@@ -53,6 +53,13 @@ class TestExtract(unittest.TestCase):
         self.assertEqual(datas["calls"]["observed_targets"]["config_sha256"], hashlib.sha256(used).hexdigest())
         self.assertEqual((tools[0]["jars"], tools[0]["peak_rss_mb"]), (["smali-dexlib2-3.0.9.jar"], 200))
 
+    def test_requested_fact_missing_from_child_is_an_error(self):
+        raw = {"calls": [], "stats": []}  # pediu calls e strings, o filho so devolveu calls
+        tool = Tool("dexlib2", ["python"], "x")
+        with mock.patch.object(dex.client, "run", return_value=(raw, tool, process.Result(0, "", "", 1, 1), [], b"{}")):
+            with self.assertRaisesRegex(RuntimeError, "nao devolveu: strings"):
+                dex.extract(Context("a.apk", "00", "cfg.json", sections=["calls", "strings"]))
+
 
 class TestRequested(unittest.TestCase):
     def test_only_requested_dex_facts(self):

@@ -23,3 +23,15 @@ class TestWrite(unittest.TestCase):
             with self.assertRaises(TypeError):
                 output.write({"nao": object()}, target)  # nao serializavel
             self.assertEqual(os.listdir(tmp), [])
+
+
+class TestCleanStale(unittest.TestCase):
+    def test_removes_only_old_temporaries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in (".apkfacts-velho", ".apkfacts-novo", "outra"):
+                os.makedirs(os.path.join(tmp, name))
+            os.utime(os.path.join(tmp, ".apkfacts-velho"), (0, 0))
+            os.utime(os.path.join(tmp, "outra"), (0, 0))
+            output.clean_stale(tmp)
+            self.assertEqual(sorted(os.listdir(tmp)), [".apkfacts-novo", "outra"])  # recente pode ser de outra execucao
+            output.clean_stale(os.path.join(tmp, "nao-existe"))  # sem pasta: nada a fazer

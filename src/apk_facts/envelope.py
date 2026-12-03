@@ -10,9 +10,12 @@ import os
 import time
 from dataclasses import dataclass, field
 
+from . import __version__
+
 SCHEMA = "apk-facts/4"
 STATUSES = ("complete", "partial", "error", "refused")
 EXIT_CODES = {"complete": 0, "partial": 5, "error": 4, "refused": 3}
+GENERATOR = {"name": "apk-facts", "version": __version__}  # quem gerou o JSON
 
 
 @dataclass
@@ -69,6 +72,7 @@ def envelope(section, apk_path, apk_sha256, data, started, error=None, tools=Non
     `error` e uma linha (compatibilidade); `error_detail` e o mesmo erro estruturado (error_detail())."""
     return {
         "schema": SCHEMA,
+        "generator": GENERATOR,
         "section": section,
         "apk": {"file": os.path.basename(apk_path), "sha256": apk_sha256},
         "generated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),

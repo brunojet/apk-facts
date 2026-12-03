@@ -132,7 +132,7 @@ security config (`<domain>exemplo.com</domain>`).
 
 ## Envelope de todo JSON
 
-`schema` (`apk-facts/4`), `section`, `apk.sha256`, `generated_at`, `seconds`, `tools` (nome, versão, tempo e
+`schema` (`apk-facts/4`), `generator` (`{"name": "apk-facts", "version": "1.0.0"}`), `section`, `apk.sha256`, `generated_at`, `seconds`, `tools` (nome, versão, tempo e
 **pico de memória** de cada execução), `limits`, `status`, `ok`, `issues`, `error`, `error_detail` e `data`.
 
 `status` de cada fato (do melhor ao pior):
@@ -154,8 +154,13 @@ Hoje geram `partial`: `native_libs` (llvm com código ≠ 0 ou saída ilegível 
 Com `--out-dir`, o `run.json` é gravado **no início** com `"status": "running"`, reescrito a cada fato e no
 fim com o status geral (o mais grave entre os fatos) e o `exit_code`. Se o processo morrer no meio, ele
 fica em `running`: a execução está incompleta, sem precisar adivinhar pelos JSON que sobraram.
+Nos fatos do DEX o resumo traz também o `config_sha256` da cópia congelada que o processo filho leu (o
+`config_sha256` do topo é o do arquivo no início da execução; se forem diferentes, a configuração mudou no meio).
+Falha ao gravar o JSON de um fato (disco cheio, sem permissão) vira `status=error` nesse fato com stage
+`write`, e a execução segue. Subpastas temporárias `.apkfacts-*` com mais de 60 s, deixadas por uma execução
+morta, são apagadas no início da próxima com a mesma pasta de saída.
 ```json
-{"schema": "apk-facts/4", "kind": "run", "status": "partial", "exit_code": 5,
+{"schema": "apk-facts/4", "generator": {"name": "apk-facts", "version": "1.0.0"}, "kind": "run", "status": "partial", "exit_code": 5,
  "apk": {"file": "app.apk", "sha256": "..."}, "config_sha256": "...", "sections": ["files", "..."],
  "started_at": "...", "finished_at": "...", "seconds": 41.2, "problems": [],
  "facts": {"native_libs": {"status": "partial", "file": "native_libs.json", "count": 3, "issues": 1,
@@ -167,6 +172,7 @@ fica em `running`: a execução está incompleta, sem precisar adivinhar pelos J
   "returncode", "seconds", "stdout_tail", "stderr_tail", "message", "stage": "extract"}`; os `*_tail` são
   as últimas linhas inteiras (até 4000 caracteres) e `message` traz a última linha útil (ex.: a exceção);
 - entrada inválida: `{"type": "PreflightError", "problems": [...], "stage": "preflight"}`;
+- falha ao gravar o JSON do fato: `{"type": "OSError", "message", "stage": "write"}`;
 - outro erro: `{"type", "message", "stage"}`.
 
 ### Entrada inválida para tudo antes (preflight)
@@ -175,7 +181,7 @@ bomb e tem `AndroidManifest.xml`; a configuração é JSON e os tipos de `call_t
 `constant_targets`, `byte_arrays` e `api_level` estão certos; `APK_FACTS_JVM_XMX` (fatos com JVM),
 `APK_FACTS_TIMEOUT` e `APK_FACTS_MAX_OUTPUT_MB` (fatos com ferramenta externa) são válidos; a pasta de saída (e o arquivo de `--out`) aceita escrita; o
 `crosscheck` sozinho acha o `calls.json`, e junto com `calls` tem pasta de saída (lê o `calls.json`
-recém-gerado, nunca um antigo; um `calls.json` gerado com outra configuração é recusado). Se algo falha, nenhuma ferramenta roda: cada fato pedido sai
+recém-gerado, nunca um antigo; um `calls.json` de outro schema, de outra seção ou gerado com outra configuração é recusado). Se algo falha, nenhuma ferramenta roda: cada fato pedido sai
 com `status=refused` (stage `preflight`), o `run.json` sai `refused` com os `problems`, a CLI lista os
 problemas e sai com código 3.
 

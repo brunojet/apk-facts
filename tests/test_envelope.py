@@ -1,6 +1,7 @@
 import time
 import unittest
 
+import apk_facts
 from apk_facts import envelope
 from apk_facts.tools.process import ToolError
 
@@ -9,6 +10,7 @@ class TestEnvelope(unittest.TestCase):
     def test_ok_has_no_error_detail(self):
         doc = envelope.envelope("files", "a.apk", "00", {"x": 1}, time.time())
         self.assertEqual((doc["ok"], doc["error"], doc["error_detail"], doc["data"]), (True, None, None, {"x": 1}))
+        self.assertEqual(doc["generator"], {"name": "apk-facts", "version": apk_facts.__version__})
 
     def test_error_keeps_line_and_detail(self):
         err = ToolError("apksigner", "exit_code", "terminou com codigo 1: falhou", 1, "", "a\nfalhou")

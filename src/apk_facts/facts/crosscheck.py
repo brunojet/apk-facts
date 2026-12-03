@@ -9,12 +9,21 @@ import json
 import os
 
 from .dex.targets import java_name, load_targets
-from ..envelope import Extraction, tool_record
+from ..envelope import SCHEMA, Extraction, tool_record
 from ..tools.android import apkanalyzer, locate
 
 NAME = "crosscheck"
 LIMITS = ["comparacao por classe + nome do metodo (sem assinatura); nivel do APK inteiro (nao por DEX)",
           "prefixos-alvo: so classes referenciadas e NAO definidas no APK entram na comparacao (tipos array X[] nao entram)"]
+
+
+def _check_calls_doc(calls_doc, apk_sha256):
+    """calls.json precisa ser um fato calls deste schema, sem erro, do mesmo APK."""
+    if calls_doc.get("schema") != SCHEMA or calls_doc.get("section") != "calls":
+        raise RuntimeError(f"calls.json nao e um fato calls do schema {SCHEMA} "
+                           f"(schema {calls_doc.get('schema')}, secao {calls_doc.get('section')})")
+    if not calls_doc.get("ok") or calls_doc["apk"]["sha256"] != apk_sha256:
+        raise RuntimeError("calls.json com erro ou de outro APK")
 
 
 def load_calls(facts_dir, apk_sha256, config_sha256=None):
@@ -24,8 +33,7 @@ def load_calls(facts_dir, apk_sha256, config_sha256=None):
         raise RuntimeError("crosscheck precisa do calls.json (rode `apk-facts calls` antes ou use --facts-dir)")
     with open(calls_path, encoding="utf-8") as f:
         calls_doc = json.load(f)
-    if not calls_doc.get("ok") or calls_doc["apk"]["sha256"] != apk_sha256:
-        raise RuntimeError("calls.json com erro ou de outro APK")
+    _check_calls_doc(calls_doc, apk_sha256)
     used = (calls_doc["data"].get("observed_targets") or {}).get("config_sha256")
     if config_sha256 and used != config_sha256:
         raise RuntimeError(f"calls.json gerado com outra configuracao (config_sha256 {used}, atual {config_sha256}): "

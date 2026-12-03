@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from unittest import mock
 
+from apk_facts.envelope import SCHEMA
 from apk_facts.facts import crosscheck
 from apk_facts.runner import Context
 
@@ -23,6 +24,11 @@ def write_json(path, obj):
         json.dump(obj, f)
 
 
+def write_calls(folder, **doc):
+    """calls.json como o runner grava (schema e secao) + os campos do teste."""
+    write_json(os.path.join(folder, "calls.json"), dict({"schema": SCHEMA, "section": "calls"}, **doc))
+
+
 class TestLoadCalls(unittest.TestCase):
     def test_missing(self):
         with self.assertRaisesRegex(RuntimeError, "precisa do calls.json"):
@@ -32,18 +38,25 @@ class TestLoadCalls(unittest.TestCase):
 
     def test_other_apk_or_error(self):
         with tempfile.TemporaryDirectory() as tmp:
-            path = os.path.join(tmp, "calls.json")
-            write_json(path, {"ok": True, "apk": {"sha256": "11"}, "data": {}})
+            write_calls(tmp, ok=True, apk={"sha256": "11"}, data={})
             with self.assertRaisesRegex(RuntimeError, "outro APK"):
                 crosscheck.load_calls(tmp, "00")
-            write_json(path, {"ok": False, "apk": {"sha256": "00"}, "data": None})
+            write_calls(tmp, ok=False, apk={"sha256": "00"}, data=None)
             with self.assertRaisesRegex(RuntimeError, "com erro"):
                 crosscheck.load_calls(tmp, "00")
 
     def test_ok(self):
         with tempfile.TemporaryDirectory() as tmp:
-            write_json(os.path.join(tmp, "calls.json"), {"ok": True, "apk": {"sha256": "00"}, "data": {"calls": []}})
+            write_calls(tmp, ok=True, apk={"sha256": "00"}, data={"calls": []})
             self.assertEqual(crosscheck.load_calls(tmp, "00"), {"calls": []})
+
+    def test_other_schema_or_section(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ok = {"ok": True, "apk": {"sha256": "00"}, "data": {"calls": []}}
+            for bad in ({"schema": "apk-facts/3"}, {"section": "strings"}):
+                write_calls(tmp, **dict(ok, **bad))
+                with self.assertRaisesRegex(RuntimeError, "nao e um fato calls"):
+                    crosscheck.load_calls(tmp, "00")
 
 
 class TestCompare(unittest.TestCase):
@@ -67,10 +80,9 @@ class TestExtract(unittest.TestCase):
             write_json(cfg, CFG)
             with open(cfg, "rb") as f:
                 cfg_sha = hashlib.sha256(f.read()).hexdigest()
-            write_json(os.path.join(tmp, "calls.json"),
-                       {"ok": True, "apk": {"sha256": "00"},
-                        "data": {"calls": [call("dalvik.system.DexClassLoader", "<init>", "class")],
-                                 "observed_targets": {"config_sha256": cfg_sha}}})
+            write_calls(tmp, ok=True, apk={"sha256": "00"},
+                        data={"calls": [call("dalvik.system.DexClassLoader", "<init>", "class")],
+                              "observed_targets": {"config_sha256": cfg_sha}})
             with mock.patch.object(crosscheck.locate, "apkanalyzer", return_value=tool):
                 res = crosscheck.extract(Context("a.apk", "00", cfg, tmp))
         data, tools = res.data, res.tools
@@ -81,8 +93,7 @@ class TestExtract(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             cfg = os.path.join(tmp, "cfg.json")
             write_json(cfg, CFG)
-            write_json(os.path.join(tmp, "calls.json"),
-                       {"ok": True, "apk": {"sha256": "00"},
-                        "data": {"calls": [], "observed_targets": {"config_sha256": "outra"}}})
+            write_calls(tmp, ok=True, apk={"sha256": "00"},
+                        data={"calls": [], "observed_targets": {"config_sha256": "outra"}})
             with self.assertRaisesRegex(RuntimeError, "outra configuracao"):
                 crosscheck.extract(Context("a.apk", "00", cfg, tmp))

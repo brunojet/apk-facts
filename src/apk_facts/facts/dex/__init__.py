@@ -46,6 +46,9 @@ def extract(ctx):
     rec = tool_record(tool, res)
     rec["jars"] = [os.path.basename(j) for j in jars]
     rec["jvm_xmx"] = locate.jvm_xmx()
+    missing = [n for n in names if n not in raw]
+    if missing:  # fato pedido sem resposta nao pode virar "complete" com data vazia
+        raise RuntimeError(f"processo filho do DEX nao devolveu: {', '.join(missing)}")
     return Extraction(assemble(raw, config_raw), [rec], raw.get("issues", {}))
 
 

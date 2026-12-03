@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from . import preflight
 from .envelope import Extraction, envelope, error_detail
 from .facts import crosscheck, dex, files, manifest, native_libs, signature
-from .output import write
+from .output import clean_stale, write
 from .runlog import RunLog
 from .tools.apkzip import sha256_file
 
@@ -64,21 +64,29 @@ def run(apk_path, sections=DEFAULT, config_path=None, facts_dir=None, out_dir=No
         _refuse(apk_path, config_path, sections, out_dir, preflight.PreflightError(found))
     ctx = Context(apk_path, sha256_file(apk_path), config_path, preflight.calls_dir(sections, out_dir, facts_dir),
                   list(sections))
+    if out_dir:
+        clean_stale(out_dir)
     log = RunLog(out_dir, apk_path, ctx.apk_sha256, _sha_or_none(config_path), sections)
     docs = {}
     for step in _steps(sections):
-        started = time.time()
-        result, err = _extract(step, ctx)
-        for name in _names_of(step, sections):
-            doc = _document(name, step, result, err, ctx, started)
+        for name, doc in _run_step(step, ctx, sections, out_dir):
             docs[name] = doc
-            if out_dir:
-                write(doc, os.path.join(out_dir, name + ".json"))
             log.add(doc)
             if on_done:
                 on_done(name, doc)
     log.finish()
     return docs
+
+
+def _run_step(step, ctx, sections, out_dir):
+    """Roda uma etapa e devolve [(fato, documento)], ja gravados em out_dir (se houver)."""
+    started = time.time()
+    result, err = _extract(step, ctx)
+    out = []
+    for name in _names_of(step, sections):
+        doc = _document(name, step, result, err, ctx, started)
+        out.append((name, _save(doc, out_dir, ctx, started) if out_dir else doc))
+    return out
 
 
 def _document(name, step, result, err, ctx, started):
@@ -89,6 +97,18 @@ def _document(name, step, result, err, ctx, started):
     error = f"{type(err).__name__}: {err}" if err else None
     return envelope(name, ctx.apk_path, ctx.apk_sha256, data, started, error, result.tools, _limits(name),
                     error_detail(err) if err else None, issues)
+
+
+def _save(doc, out_dir, ctx, started):
+    """Grava <fato>.json. Falha de gravacao (disco cheio, sem permissao) vira status=error neste fato (stage
+    "write") e a execucao segue: o run.json e o codigo de saida mostram o erro em vez de um traceback."""
+    name = doc["section"]
+    try:
+        write(doc, os.path.join(out_dir, name + ".json"))
+        return doc
+    except OSError as e:
+        return envelope(name, ctx.apk_path, ctx.apk_sha256, None, started, f"{type(e).__name__}: {e}",
+                        doc["tools"], _limits(name), error_detail(e, stage="write"))
 
 
 def _steps(sections):
