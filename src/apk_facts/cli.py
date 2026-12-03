@@ -16,6 +16,7 @@ from . import runner
 from .envelope import EXIT_CODES, worst
 from .preflight import PreflightError
 from .tools.android import locate
+from .tools.process.shutdown import exit_on_signals
 
 FACT_HELP = {
     "files": "conteudo do APK (zipfile): nome, tamanhos, sha256, magic de cada entrada",
@@ -114,6 +115,7 @@ def _run(a):
 
 
 def main(argv=None):
+    exit_on_signals()  # SIGTERM/SIGHUP passam pelo `with` e matam as ferramentas em execucao
     argv = list(sys.argv[1:] if argv is None else argv)
     p = _parser()
     if argv and argv[0] in {_cmd(n) for n in FACT_HELP}:
@@ -129,6 +131,7 @@ def main(argv=None):
 
 def _entry(name):
     def f():
+        exit_on_signals()
         sys.exit(_single(name, prog=f"apk-facts-{_cmd(name)}"))
     return f
 

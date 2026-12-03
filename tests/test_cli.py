@@ -12,6 +12,12 @@ from apk_facts import cli
 from . import fake_apk
 
 
+def setUpModule():  # os testes chamam main() no proprio processo: os sinais do runner ficam como estao
+    patcher = mock.patch.object(cli, "exit_on_signals")
+    patcher.start()
+    unittest.addModuleCleanup(patcher.stop)
+
+
 def call(argv):
     """-> (codigo de saida, stdout, stderr) de cli.main(argv)."""
     out, err = io.StringIO(), io.StringIO()
@@ -128,3 +134,11 @@ class TestEntryPoints(CliCase):
                 contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as cm:
             cli.files_main()
         self.assertEqual(cm.exception.code, 0)
+
+    def test_entry_points_turn_signals_into_exit(self):
+        cli.exit_on_signals.reset_mock()
+        call(["doctor"])
+        with mock.patch.object(sys, "argv", ["apk-facts-files", self.apk]), \
+                contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit):
+            cli.files_main()
+        self.assertEqual(cli.exit_on_signals.call_count, 2)

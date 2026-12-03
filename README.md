@@ -230,6 +230,20 @@ recolhe o processo. Windows: Job Object + varredura pelo PID do pai (pega o Pyth
 cujo interpretador nasce fora do Job). Pico de memória: `rusage` no Linux/macOS, working set no
 Windows (do processo filho direto: com launcher de venv/Store, é o do launcher).
 
+Se o próprio apk-facts for encerrado no meio, as ferramentas morrem junto:
+
+| como o apk-facts morre | Windows | Linux | macOS |
+|---|---|---|---|
+| fim normal, erro, Ctrl+C | `with` mata a árvore | idem | idem |
+| SIGTERM / SIGHUP / Ctrl+Break (kill, `docker stop`, terminal fechado) | Job (KILL_ON_JOB_CLOSE) | `exit_on_signals()` na CLI: vira `SystemExit` e o `with` mata a árvore | idem Linux |
+| morto à força (TerminateProcess, SIGKILL, OOM killer) | Job fecha junto com o processo e mata tudo | filho nasce com `PR_SET_PDEATHSIG=SIGKILL` | **não coberto** (sem equivalente) |
+
+Validado com pai real morto no meio de `process.run` (Windows e Linux/WSL; `tests/tools/process/test_shutdown.py`
+e `test_posix.py`). Limites: no Linux, com SIGKILL, só o filho direto tem PDEATHSIG (vale após `exec`;
+as ferramentas atuais fazem `exec` ou são um processo só, e a JVM da dexlib2 roda dentro do filho Python);
+quem usa `apk_facts.run()` como biblioteca trata os sinais do próprio processo (pode chamar
+`tools.process.exit_on_signals()` na thread principal).
+
 Medido nas 3 amostras (40–71 MB), com Java 21:
 
 | Etapa | Tempo | Pico |
