@@ -65,7 +65,8 @@ class TestCompare(unittest.TestCase):
         calls = {"calls": [call("a.B", "run", "class"), call("com.sdk.Pay", "go", "class_prefix")]}
         out = crosscheck.compare(calls, t_methods, [("Lcom/sdk/", "sdk")],
                                  {("dalvik.system.DexClassLoader", "<init>")}, {"com.sdk.Pay", "com.sdk.Auth", "x.Y"})
-        self.assertEqual(out["referenced_without_call"], [{"class": "dalvik.system.DexClassLoader", "method": "<init>"}])
+        self.assertEqual(out["referenced_without_call"],
+                         [{"class": "dalvik.system.DexClassLoader", "method": "<init>"}])
         self.assertEqual(out["call_without_reference"], [{"class": "a.B", "method": "run"}])
         self.assertEqual(out["referenced_prefix_classes"], 2)
         self.assertEqual(out["referenced_prefix_classes_without_call"], ["com.sdk.Auth"])

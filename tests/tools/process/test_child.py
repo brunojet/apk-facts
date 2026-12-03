@@ -6,8 +6,8 @@ import time
 import unittest
 
 from apk_facts.tools import process
-from apk_facts.tools.process import ChildProcess
 from apk_facts.tools.android.locate import Tool
+from apk_facts.tools.process import ChildProcess
 
 # o filho cria um neto que dorme 60 s, grava o PID do neto e entao dorme (ou sai, se argv[2] == "sai")
 SPAWNER = """
@@ -83,7 +83,8 @@ class TestChildProcess(unittest.TestCase):
         self.assertTrue(wait_dead(self.grandchild()), "neto continuou rodando depois do timeout")
 
     @unittest.skipIf(store_python(), "Python da Store: o neto nasce fora do Job e o pai intermediario ja morreu "
-                                     "(limite documentado em process/_windows.py); coberto por test_windows_orphan_swept_by_job")
+                                     "(limite documentado em process/_windows.py); "
+                                     "coberto por test_windows_orphan_swept_by_job")
     def test_orphan_swept_after_normal_exit(self):
         r = process.run(Tool("spawner", self.argv("sai")), [])
         self.assertEqual(r.returncode, 0)

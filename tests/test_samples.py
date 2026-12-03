@@ -75,7 +75,7 @@ class TestSamples(unittest.TestCase):
                 self.assertEqual(lb["readelf"]["FileSummary"]["File"], lb["name"], apk)
 
     def test_no_hash_field(self):
-        for apk, docs in self.docs.items():
+        for docs in self.docs.values():
             for c in docs["calls"]["data"]["calls"]:
                 self.assertNotIn("caller_body_sha256", c)
 

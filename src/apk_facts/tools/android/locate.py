@@ -96,7 +96,9 @@ def java():
 def java_version():
     """Versao maior do Java (ex.: 17, 21), ou None se nao der para ler (inclusive se travar)."""
     try:
-        p = subprocess.run([java(), "-version"], capture_output=True, text=True, errors="replace",
+        # argv fixo em lista, sem shell (CWE-78 nao se aplica)
+        argv = [java(), "-version"]
+        p = subprocess.run(argv, capture_output=True, text=True, errors="replace",  # noqa: S603  # nosec B603
                            stdin=subprocess.DEVNULL, timeout=JAVA_VERSION_TIMEOUT)
     except subprocess.TimeoutExpired:
         return None

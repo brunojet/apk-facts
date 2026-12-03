@@ -1,7 +1,6 @@
 import unittest
 
 from apk_facts.tools.android import llvm
-
 from tests import fake_tool
 
 

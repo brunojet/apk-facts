@@ -30,7 +30,30 @@ where = ["src"]
 apk_facts = ["data/*.json"]
 
 [project.optional-dependencies]
-dev = ["coverage[toml]>=7.10"]
+dev = ["coverage[toml]>=7.10", "ruff>=0.8", "bandit[toml]>=1.8", "pip-audit>=2.7"]
+
+# Seguranca e qualidade (a esteira .github/workflows/ci.yml roda os mesmos comandos):
+#   ruff check .                    lint (erros, imports, codigo morto, modernizacao, bugs comuns)
+#   bandit -c pyproject.toml -r src SAST: cada achado traz o CWE
+#   pip-audit .                     SCA: CVEs conhecidos nas dependencias (precisa de internet)
+[tool.ruff]
+target-version = "py39"
+line-length = 120
+
+[tool.ruff.lint]
+# E/W estilo, F erros, I imports, B bugs comuns, UP modernizacao, S seguranca (regras do bandit), SIM simplificacao
+select = ["E", "W", "F", "I", "B", "UP", "S", "SIM"]
+# SIM117 (juntar `with` aninhados): o Python 3.9 nao tem `with (a, b):`; aninhado le melhor que uma linha enorme
+ignore = ["SIM117"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S"]  # testes usam assert, subprocess e arquivos temporarios de proposito
+
+[tool.bandit]
+exclude_dirs = ["tests"]
+# B404/B405 so avisam do import (subprocess, xml.etree); o USO e conferido por B603/B314, com justificativa
+# na linha (`# nosec`) onde nao se aplica
+skips = ["B404", "B405"]
 
 # Cobertura: python -m coverage run -m unittest discover -s tests -t .  &&  python -m coverage report
 # Linha + ramo. "subprocess" mede tambem os processos filhos (ex.: o dexpass nos testes com APK).

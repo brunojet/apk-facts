@@ -283,6 +283,30 @@ testa `facts/dex/detectors/calls.py`). Motor e detectores são testados sem JVM,
 `tests/tools/dexlib2/fakes.py` (genéricos) e `tests/facts/dex/fakes.py` (opcodes dos detectores). Os
 certificados dos testes de `x509` e `signature` são gerados na hora.
 
+### Segurança e qualidade
+```
+ruff check .                      # lint: erros, imports, bugs comuns, modernização e regras de segurança
+bandit -c pyproject.toml -r src   # SAST: cada achado traz o CWE
+pip-audit .                       # SCA: CVEs conhecidos nas dependências (precisa de internet)
+```
+Configuração no `pyproject.toml`. Quando um achado não se aplica, a justificativa fica **na linha**
+(`# noqa: S603  # nosec B603`, com o motivo no comentário acima). Exemplos: `subprocess` com argv em lista e
+sem shell (CWE-78); SHA-1 só como impressão digital do certificado (CWE-327); XML com DTD e `<!ENTITY`
+recusados antes do parse (CWE-20/776). Fora do alcance dessas ferramentas: os JARs da dexlib2 e as ferramentas
+do Android SDK (não são pacotes Python).
+
+### Esteira (`.github/workflows/ci.yml`)
+Roda em push para `feature/**` e para `main`, e em PR para `main`:
+1. testes no Linux (Python 3.9 e 3.12) e no Windows (3.12);
+2. cobertura dos três juntada (`coverage combine`), mínimo de 90%: o `_posix.py` entra pelo Linux e o
+   `_windows.py` pelo Windows;
+3. ruff, bandit e pip-audit;
+4. num branch `feature/...` com tudo verde e sem PR aberto, abre o PR para a `main` (sem merge automático).
+   Para isso, o repositório precisa de *Settings → Actions → General → Allow GitHub Actions to create and
+   approve pull requests*.
+
+As actions são fixadas pelo SHA do commit (a versão fica no comentário): uma tag trocada não muda o que roda.
+
 Com `APK_SAMPLES_DIR`, os testes rodam todos os fatos em cada APK da pasta e verificam: tudo `ok`,
 envelope, contraprova sem divergência, nomes das `.so` e estouro de heap virando erro. Expectativas
 específicas de cada APK (chamadas, URLs, pacote, certificado) ficam num arquivo **local**, fora do projeto:

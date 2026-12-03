@@ -38,8 +38,9 @@ def requested(sections):
 
 
 def extract(ctx):
-    """-> Extraction com data e issues por fato ({fato: ...}) dos fatos do DEX pedidos. O filho so monta os detectores desses fatos: sem
-    byte_arrays, por exemplo, a DEX so entra no loop de instrucoes se calls/strings acharem alvo na tabela."""
+    """-> Extraction com data e issues por fato ({fato: ...}) dos fatos do DEX pedidos. O filho so monta os
+    detectores desses fatos: sem byte_arrays, por exemplo, a DEX so entra no loop de instrucoes se calls/strings
+    acharem alvo na tabela."""
     names = requested(ctx.sections)
     raw, tool, res, jars, config_raw = client.run(DEXPASS, ctx.apk_path, ctx.config_path,
                                                   ["--only", ",".join(names)])

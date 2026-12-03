@@ -50,5 +50,6 @@ class TestDexpass(unittest.TestCase):
             with open(out, encoding="utf-8") as f:
                 data = json.load(f)
         self.assertEqual(rc, 0)
-        self.assertEqual(scan.call_args.args, ("a.apk", {"api_level": 30}, ["a.jar", "b.jar"], "1g", ["calls", "strings"]))
+        self.assertEqual(scan.call_args.args,
+                         ("a.apk", {"api_level": 30}, ["a.jar", "b.jar"], "1g", ["calls", "strings"]))
         self.assertIn("seconds", data)

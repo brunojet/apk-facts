@@ -19,8 +19,9 @@ else:
 
 class ChildProcess:
     def __init__(self, argv, env=None, stdout=None, stderr=None):
-        self._popen = subprocess.Popen(argv, stdout=stdout, stderr=stderr, stdin=subprocess.DEVNULL, env=env,
-                                       **_platform.popen_kwargs())
+        # argv em lista e sem shell: nenhum texto (ex.: caminho do APK) vira comando (CWE-78 nao se aplica)
+        self._popen = subprocess.Popen(  # noqa: S603  # nosec B603
+            argv, stdout=stdout, stderr=stderr, stdin=subprocess.DEVNULL, env=env, **_platform.popen_kwargs())
         self._tree = _platform.Tree(self._popen)
         self._lock = threading.Lock()
         self._exited = False

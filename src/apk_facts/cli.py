@@ -9,6 +9,7 @@ Codigos de saida (status mais grave entre os fatos): 0 = complete; 5 = partial (
 `issues`); 4 = error (algum fato falhou); 3 = refused, erro de uso ou entrada invalida: nenhuma ferramenta roda.
 """
 import argparse
+import contextlib
 import json
 import sys
 
@@ -60,10 +61,8 @@ def _single(name, argv=None, prog=None):
         docs = runner.run(a.apk, [name], a.config, getattr(a, "facts_dir", None), out_file=a.out)
     except PreflightError as e:
         _refused(e)
-        try:
+        with contextlib.suppress(OSError):  # --out sem escrita ja esta entre os problemas
             _emit(e.docs[name], a.out)
-        except OSError:
-            pass  # --out sem escrita ja esta entre os problemas
         return 3
     _emit(docs[name], a.out)
     return EXIT_CODES[docs[name]["status"]]
@@ -100,7 +99,11 @@ def _doctor():
 
 
 def _progress(name, doc):
-    detail = f"  {doc['error']}" if doc["error"] else f"  {len(doc['issues'])} item(ns) sem leitura" if doc["issues"] else ""
+    detail = ""
+    if doc["error"]:
+        detail = f"  {doc['error']}"
+    elif doc["issues"]:
+        detail = f"  {len(doc['issues'])} item(ns) sem leitura"
     print(f"{doc['status']:<8} {name:<12} {doc['seconds']}s{detail}", file=sys.stderr)
 
 

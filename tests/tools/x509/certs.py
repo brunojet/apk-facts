@@ -13,7 +13,10 @@ def name(cn, org="Org, Ltda"):
                       x509.NameAttribute(NameOID.COMMON_NAME, cn)])
 
 
-def make(cn="App", issuer_cn=None, key=None, signer=None, serial=0x201886B1, hash_alg=hashes.SHA256(),
+SHA256 = hashes.SHA256()  # padrao de make(); hash_alg=None e para chaves Ed25519/Ed448
+
+
+def make(cn="App", issuer_cn=None, key=None, signer=None, serial=0x201886B1, hash_alg=SHA256,
          start=dt.datetime(2026, 3, 11, 19, 57, 39), days=365):
     key = key or rsa.generate_private_key(public_exponent=65537, key_size=2048)
     cert = (x509.CertificateBuilder().subject_name(name(cn)).issuer_name(name(issuer_cn or cn))

@@ -1,7 +1,6 @@
 import unittest
 
 from apk_facts.tools.android import apkanalyzer
-
 from tests import fake_tool
 
 

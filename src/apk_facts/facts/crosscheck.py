@@ -1,6 +1,7 @@
 """Fato `crosscheck` (OPCIONAL): contraprova de `calls` com uma ferramenta independente.
 
-`apkanalyzer dex packages` lista o que o APK referencia (tools.android.apkanalyzer). Comparamos com as chamadas encontradas pela dexlib2 (`calls`):
+`apkanalyzer dex packages` lista o que o APK referencia (tools.android.apkanalyzer). Comparamos com as
+chamadas encontradas pela dexlib2 (`calls`):
 - referenced_without_call: API-alvo referenciada pelo APK sem chamada direta encontrada;
 - call_without_reference:  chamada encontrada sem a referencia correspondente na lista do apkanalyzer.
 Divergencia e registrada, nao interpretada (ex.: referencia usada so por method handle nao e chamada)."""
@@ -8,13 +9,14 @@ import hashlib
 import json
 import os
 
-from .dex.targets import java_name, load_targets
 from ..envelope import SCHEMA, Extraction, tool_record
 from ..tools.android import apkanalyzer, locate
+from .dex.targets import java_name, load_targets
 
 NAME = "crosscheck"
 LIMITS = ["comparacao por classe + nome do metodo (sem assinatura); nivel do APK inteiro (nao por DEX)",
-          "prefixos-alvo: so classes referenciadas e NAO definidas no APK entram na comparacao (tipos array X[] nao entram)"]
+          "prefixos-alvo: so classes referenciadas e NAO definidas no APK entram na comparacao "
+          "(tipos array X[] nao entram)"]
 
 
 def _check_calls_doc(calls_doc, apk_sha256):

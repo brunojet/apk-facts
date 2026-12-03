@@ -3,9 +3,9 @@ import os
 import tempfile
 import unittest
 import zipfile
+from unittest import mock
 
 from apk_facts import preflight, runner
-from unittest import mock
 
 
 class TestPreflight(unittest.TestCase):

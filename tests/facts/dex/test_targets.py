@@ -22,6 +22,7 @@ class TestConfigProblems(unittest.TestCase):
     def test_package_config_is_valid(self):
         import json
         import os
+
         import apk_facts
         path = os.path.join(os.path.dirname(apk_facts.__file__), "data", "targets.json")
         with open(path, encoding="utf-8") as f:
@@ -45,4 +46,5 @@ class TestConfigProblems(unittest.TestCase):
 class TestCallGroup(unittest.TestCase):
     def test_group_must_be_object_and_prefixes_list(self):
         bad = config_problems({"call_targets": {"a": [], "b": {"class_prefixes": "x."}}})
-        self.assertEqual(bad, ["call_targets.a deve ser objeto", "call_targets.b.class_prefixes deve ser lista de textos"])
+        self.assertEqual(bad, ["call_targets.a deve ser objeto",
+                               "call_targets.b.class_prefixes deve ser lista de textos"])

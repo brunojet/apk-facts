@@ -9,7 +9,6 @@ from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import dsa, ec, ed448, ed25519, rsa
 
-
 VERSION = f"cryptography {cryptography.__version__}"
 
 
@@ -87,5 +86,6 @@ def describe(pem):
         "signature_algorithm_oid": sig_oid.dotted_string,
         "public_key": _public_key(cert),
         "sha256": cert.fingerprint(hashes.SHA256()).hex(),
-        "sha1": cert.fingerprint(hashes.SHA1()).hex(),  # noqa: S303  (identificacao, nao seguranca)
+        # SHA-1 so como impressao digital (identificacao, como o apksigner mostra), nao como protecao (CWE-327)
+        "sha1": cert.fingerprint(hashes.SHA1()).hex(),  # noqa: S303  # nosec B303
     }

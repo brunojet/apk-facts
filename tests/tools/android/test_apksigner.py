@@ -1,7 +1,6 @@
 import unittest
 
 from apk_facts.tools.android import apksigner
-
 from tests import fake_tool
 from tests.tools.x509.certs import make
 

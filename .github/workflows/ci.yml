@@ -1,0 +1,105 @@
+# Esteira do apk-facts.
+#   push em feature/**  -> testes (Linux + Windows), cobertura juntada, seguranca e qualidade; tudo verde e
+#                          sem PR aberto para o branch -> abre o PR para a main (sem merge automatico)
+#   PR para main / push na main -> os mesmos checks (a main tambem e validada depois do merge)
+#
+# Actions fixadas pelo SHA do commit (a tag fica no comentario): tag trocada nao muda o que roda aqui.
+# Para o PR automatico: Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+name: ci
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: testes (${{ matrix.os }}, python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, python: "3.9"}   # menor versao suportada (requires-python)
+          - {os: ubuntu-latest, python: "3.12"}
+          - {os: windows-latest, python: "3.12"}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m coverage run -m unittest discover -s tests -t .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: coverage-${{ matrix.os }}-${{ matrix.python }}
+          path: .coverage.*
+          include-hidden-files: true
+
+  coverage:
+    name: cobertura (Linux + Windows juntos)
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install "coverage[toml]>=7.10"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: coverage-*
+          merge-multiple: true
+      - run: python -m coverage combine
+      - run: python -m coverage report  # fail_under do pyproject.toml
+
+  quality:
+    name: seguranca e qualidade (ruff, bandit, pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: ruff (lint)
+        uses: astral-sh/ruff-action@278981a28ce3188b1e39527901f38254bf3aac89  # v4.1.0
+      - name: bandit (SAST, achados com CWE)
+        # a PyCQA/bandit-action so publica o SARIF e nunca reprova: aqui o bandit roda direto para ser gate
+        run: |
+          python -m pip install "bandit[toml]"
+          bandit -c pyproject.toml -r src
+      - name: pip-audit (SCA, CVEs das dependencias)
+        uses: pypa/gh-action-pip-audit@1220774d901786e6f652ae159f7b6bc8fea6d266  # v1.1.0
+        with:
+          inputs: .
+
+  pull-request:
+    name: abre o PR para a main
+    needs: [coverage, quality]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: cria o PR se o branch ainda nao tem um aberto
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          open=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq length)
+          if [ "$open" != "0" ]; then
+            echo "ja existe PR aberto para $BRANCH"
+            exit 0
+          fi
+          gh pr create --base main --head "$BRANCH" --title "$(git log -1 --format=%s)" \
+            --body "PR aberto pela esteira: testes (Linux + Windows), cobertura, ruff, bandit e pip-audit passaram no commit ${GITHUB_SHA}."

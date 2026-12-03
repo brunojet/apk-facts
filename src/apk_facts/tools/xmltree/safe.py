@@ -45,7 +45,8 @@ def parse(text, max_depth=MAX_DEPTH):
     counter[0] += n
     text = _CHAR_REF.sub(lambda m: _fix_ref(m, counter), text)
     try:
-        root = ET.fromstring(text)
+        # DTD/<!ENTITY ja recusados acima: sem DTD nao ha entidade a expandir (XXE, billion laughs; CWE-20/776)
+        root = ET.fromstring(text)  # noqa: S314  # nosec B314
     except ET.ParseError as e:
         raise XmlError(f"XML invalido: {e}") from None
     stack = [(root, 1)]

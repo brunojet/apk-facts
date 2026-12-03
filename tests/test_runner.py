@@ -34,7 +34,8 @@ class TestRun(RunnerCase):
         self.assertEqual(sorted(os.listdir(self.out)), ["files.json", "run.json"])  # nenhum temporario sobra
         with open(os.path.join(self.out, "run.json"), encoding="utf-8") as f:
             run = json.load(f)
-        self.assertEqual((run["status"], run["exit_code"], run["facts"]["files"]["status"]), ("complete", 0, "complete"))
+        self.assertEqual((run["status"], run["exit_code"], run["facts"]["files"]["status"]),
+                         ("complete", 0, "complete"))
 
     def test_error_in_one_fact_does_not_stop_the_others(self):
         with mock.patch.object(runner.SIMPLE["signature"], "extract", side_effect=RuntimeError("quebrou")):

@@ -36,7 +36,8 @@ class TestRunLog(unittest.TestCase):
         log.add(fact("native_libs", issues=[{"item": "lib/x.so", "reason": "exit_code"}]))
         self.assertEqual(log.finish(), "partial")
         run = self.read()
-        self.assertEqual((run["status"], run["exit_code"], run["apk"]), ("partial", 5, {"file": "a.apk", "sha256": "00"}))
+        self.assertEqual((run["status"], run["exit_code"], run["apk"]),
+                         ("partial", 5, {"file": "a.apk", "sha256": "00"}))
         self.assertEqual(run["facts"]["native_libs"], {"status": "partial", "file": "native_libs.json",
                                                        "seconds": run["facts"]["native_libs"]["seconds"],
                                                        "count": 2, "issues": 1, "error": None})

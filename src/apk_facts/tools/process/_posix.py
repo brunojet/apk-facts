@@ -3,6 +3,7 @@ ele e todos os descendentes que nao sairem do grupo de proposito. killpg mata o 
 
 Pai morto sem chance de limpar (SIGKILL, OOM killer): no Linux o filho nasce com PR_SET_PDEATHSIG=SIGKILL
 e morre junto (vale depois do exec; netos que o filho criar nao herdam). No macOS nao ha equivalente."""
+import contextlib
 import ctypes
 import os
 import signal
@@ -36,10 +37,8 @@ class Tree:
         self._popen = popen
 
     def kill(self):
-        try:
+        with contextlib.suppress(ProcessLookupError, PermissionError):  # o grupo ja acabou
             os.killpg(self._popen.pid, signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
-            pass
 
     def wait_exit(self):
         """Bloqueia ate o filho terminar sem recolhe-lo (WNOWAIT): o PID/pgid continua reservado."""
